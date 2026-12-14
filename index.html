@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Retro Station</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05060a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<style>
+:root{--g:#2fbf4a;--r:#e0443a;--b:#3a6be0;--p:#d56ab0;--ink:#f2f2f6;--dim:#a4a4b4}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#05060a;color:var(--ink);
+ font-family:"Trebuchet MS","Segoe UI",Verdana,sans-serif;font-style:italic;font-weight:700;letter-spacing:.05em;text-shadow:2px 2px 0 #000}
+#bg{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#home{position:fixed;inset:0;display:flex;flex-direction:column;padding:max(2.5vh,env(safe-area-inset-top)) 4vw 3vh}
+.win{background:linear-gradient(#8e8e9c,#4c4c58);border:3px solid;border-color:#dcdce6 #1a1a22 #1a1a22 #dcdce6;box-shadow:4px 4px 0 rgba(0,0,0,.6)}
+header{display:flex;justify-content:space-between;align-items:center;padding:.45rem 1rem;background:linear-gradient(#2c46b8,#101a5e)}
+.sym{display:flex;gap:.5rem;font-size:1.3rem;font-style:normal}
+.sym i:nth-child(1){color:#4cd964}.sym i:nth-child(2){color:#ff5a4d}.sym i:nth-child(3){color:#6c93ff}.sym i:nth-child(4){color:#ff8ad0}.sym i{font-style:normal}
+#consoles{display:flex;gap:.9rem;margin-top:3vh;flex-wrap:wrap}
+.con{padding:.7rem 1.3rem;font-size:1.05rem;color:var(--dim);cursor:pointer;background:linear-gradient(#6a6a78,#34343e);border:3px solid;border-color:#a8a8b6 #14141a #14141a #a8a8b6}
+.con.sel{color:#fff;font-size:1.3rem;background:linear-gradient(#3a58d8,#12206e);border-color:#fff #0a0f40 #0a0f40 #fff}
+#title{margin:4vh 0 1vh;font-size:clamp(1.5rem,3vw,2.4rem);color:#fff}
+#panel{flex:1;min-height:0;padding:1rem;display:flex;align-items:center;background:linear-gradient(#1e2030,#0c0d16)}
+#games{display:flex;gap:1.3rem;overflow-x:auto;padding:1.6rem .6rem;width:100%;scrollbar-width:none}
+.tile{flex:0 0 clamp(130px,15vw,200px);aspect-ratio:1;position:relative;display:flex;align-items:flex-end;padding:.7rem;cursor:pointer;font-size:.95rem;line-height:1.2;word-break:break-word;
+ background:linear-gradient(135deg,#7a7a8a,#3a3a46);border:3px solid;border-color:#c4c4d2 #14141a #14141a #c4c4d2}
+.tile::before{content:"";position:absolute;top:.6rem;left:.7rem;width:26px;height:26px;background:var(--b);clip-path:polygon(50% 0,100% 100%,0 100%);opacity:.9}
+.tile:nth-child(4n+2)::before{background:var(--r);clip-path:circle(50%)}
+.tile:nth-child(4n+3)::before{background:var(--g);clip-path:none}
+.tile:nth-child(4n+4)::before{background:var(--p);clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
+.tile.sel{border-color:#fff;outline:4px solid #ffe14a;outline-offset:3px;animation:blink .8s steps(2) infinite}
+@keyframes blink{50%{outline-color:#fff}}
+.tile.add{align-items:center;justify-content:center;flex-direction:column;text-align:center;background:linear-gradient(135deg,#2a2a34,#14141a);color:var(--dim)}
+.tile.add::before{display:none}.plus{font-size:2.4rem;line-height:1}
+.tile .x{position:absolute;top:4px;right:6px;display:none;font-size:.7rem;background:#000;padding:2px 6px}
+.tile.sel .x{display:block}
+#hint{display:flex;justify-content:space-between;gap:1rem;margin-top:1.2vh;font-size:.85rem;color:var(--dim)}
+#stage{position:fixed;inset:0;background:#000;display:none;z-index:5}
+#stage.on{display:block}#game{width:100%;height:100%}
+#quit{position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;z-index:9;display:none;padding:.5rem .9rem;border:3px solid;border-color:#c4c4d2 #14141a #14141a #c4c4d2;background:#34343e;color:#fff;font:inherit;font-size:.85rem;opacity:.6}
+#stage.on~#quit{display:block}
+input[type=file]{display:none}
+#boot{position:fixed;inset:0;z-index:20;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2rem;transition:opacity .6s steps(6)}
+#boot h2{font-size:clamp(1.6rem,5vw,3.4rem);letter-spacing:.3em;font-weight:700;color:#e8e8f0}
+#boot .sym{font-size:2.4rem}
+#boot.off{opacity:0;pointer-events:none}
+:focus-visible{outline:3px solid #ffe14a;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.tile.sel{animation:none}#boot{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="bg" width="320" height="180"></canvas>
+<div id="home">
+  <header class="win"><div class="sym"><i>△</i><i>○</i><i>✕</i><i>□</i></div><span id="clock"></span></header>
+  <div id="consoles"></div>
+  <h1 id="title"></h1>
+  <div id="panel" class="win"><div id="games"></div></div>
+  <div id="hint"><span>Setas: navegar &nbsp; Enter ou ✕: jogar &nbsp; Delete ou △: apagar</span><span>Salvo neste aparelho</span></div>
+</div>
+<div id="stage"><div id="game"></div></div>
+<button id="quit">Sair do jogo</button>
+<input type="file" id="picker">
+<div id="boot"><div class="sym"><i>△</i><i>○</i><i>✕</i><i>□</i></div><h2>RETRO STATION</h2></div>
+<script>
+setTimeout(()=>document.getElementById('boot').classList.add('off'),1800);
+// fundo estilo BIOS do PS1: cubos translúcidos num buffer de baixa resolução
+(()=>{const c=document.getElementById('bg'),x=c.getContext('2d'),cols=['#2fbf4a','#e0443a','#3a6be0','#d56ab0','#888'];
+const q=[...Array(14)].map((_,i)=>({x:Math.random()*320,y:Math.random()*180,s:10+Math.random()*26,a:Math.random()*6,v:.003+Math.random()*.008,d:.15+Math.random()*.3,c:cols[i%5]}));
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function f(){x.fillStyle='#05060a';x.fillRect(0,0,320,180);
+ for(const o of q){o.a+=o.v;o.y-=o.d*.2;if(o.y<-40)o.y=220;x.save();x.translate(o.x|0,o.y|0);x.rotate(o.a);x.globalAlpha=.28;x.fillStyle=o.c;x.fillRect(-o.s/2,-o.s/2,o.s,o.s);x.globalAlpha=.6;x.strokeStyle=o.c;x.strokeRect(-o.s/2,-o.s/2,o.s,o.s);x.restore()}
+ if(!still)setTimeout(()=>requestAnimationFrame(f),66)}
+f()})();
+<script>
+const CONSOLES=[
+ {id:'snes',name:'Super Nintendo',core:'snes9x',ext:'.sfc,.smc,.zip,.7z'},
+ {id:'gba',name:'Game Boy Advance',core:'mgba',ext:'.gba,.zip,.7z'},
+ {id:'n64',name:'Nintendo 64',core:'mupen64plus_next',ext:'.z64,.n64,.v64,.zip,.7z'},
+ {id:'ps1',name:'PlayStation',core:'pcsx_rearmed',ext:'.bin,.iso,.chd,.pbp,.img,.cue,.zip,.7z'}
+];
+const EJS_CDN='https://cdn.emulatorjs.org/stable/data/';
+let ci=0, gi=0, games=[], mode='consoles';
+
+// ---- armazenamento (IndexedDB): as ROMs ficam só no seu navegador ----
+const db=new Promise((ok,err)=>{const r=indexedDB.open('retro',1);
+ r.onupgradeneeded=()=>r.result.createObjectStore('roms',{keyPath:'id',autoIncrement:true});
+ r.onsuccess=()=>ok(r.result);r.onerror=()=>err(r.error)});
+const tx=async(m,f)=>{const d=await db;return new Promise((ok,err)=>{const t=d.transaction('roms',m);const r=f(t.objectStore('roms'));t.oncomplete=()=>ok(r.result);t.onerror=()=>err(t.error)})};
+const loadGames=async()=>{const all=await tx('readonly',s=>s.getAll());games=all.filter(g=>g.console===CONSOLES[ci].id)};
+
+// ---- interface ----
+const $=id=>document.getElementById(id);
+function render(){
+ $('consoles').innerHTML=CONSOLES.map((c,i)=>`<div class="con ${i===ci?'sel':''}" data-i="${i}">${c.name}</div>`).join('');
+ $('title').textContent=CONSOLES[ci].name;
+ const tiles=games.map((g,i)=>`<div class="tile ${mode==='games'&&i===gi?'sel':''}" data-i="${i}">${esc(g.title)}<span class="x">Delete: apagar</span></div>`);
+ tiles.push(`<div class="tile add ${mode==='games'&&gi===games.length?'sel':''}" data-i="${games.length}"><b class="plus">+</b>Novo jogo</div>`);
+ $('games').innerHTML=tiles.join('');
+ const s=document.querySelector('#games .sel'); if(s) s.scrollIntoView({inline:'center',block:'nearest'});
+}
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clock=()=>$('clock').textContent=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+setInterval(clock,10000);clock();
+
+async function setConsole(i){ci=(i+CONSOLES.length)%CONSOLES.length;gi=0;await loadGames();render()}
+function move(dx,dy){
+ if(mode==='consoles'){ if(dx) setConsole(ci+dx); else if(dy>0){mode='games';gi=0;render()} }
+ else { if(dy<0){mode='consoles';render()} else if(dx){gi=Math.max(0,Math.min(games.length,gi+dx));render()} }
+}
+function act(){
+ if(mode==='consoles'){mode='games';gi=0;render();return}
+ if(gi===games.length){$('picker').accept=CONSOLES[ci].ext;$('picker').click()} else play(games[gi]);
+}
+async function remove(){ if(mode==='games'&&games[gi]&&confirm('Remover "'+games[gi].title+'" deste aparelho?')){await tx('readwrite',s=>s.delete(games[gi].id));gi=0;await loadGames();render()} }
+
+$('picker').onchange=async e=>{
+ const f=e.target.files[0]; if(!f)return;
+ await tx('readwrite',s=>s.add({console:CONSOLES[ci].id,title:f.name.replace(/\.[^.]+$/,''),fileName:f.name,blob:f}));
+ e.target.value='';await loadGames();gi=games.length-1;render();
+};
+$('consoles').onclick=e=>{const c=e.target.closest('.con');if(c){mode='consoles';setConsole(+c.dataset.i)}};
+$('games').onclick=e=>{const t=e.target.closest('.tile');if(t){mode='games';gi=+t.dataset.i;render();act()}};
+
+// ---- teclado e controle ----
+addEventListener('keydown',e=>{
+ if($('stage').classList.contains('on'))return;
+ const k={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+ if(k){e.preventDefault();move(...k)} else if(e.key==='Enter'){act()} else if(e.key==='Delete'||e.key==='Backspace'){remove()} else if(e.key==='Escape'&&mode==='games'){mode='consoles';render()}
+});
+let held={};
+setInterval(()=>{
+ if($('stage').classList.contains('on'))return;
+ const p=(navigator.getGamepads?[...navigator.getGamepads()].find(Boolean):null); if(!p)return;
+ const b=i=>p.buttons[i]&&p.buttons[i].pressed;
+ const st={l:b(14)||p.axes[0]<-.6,r:b(15)||p.axes[0]>.6,u:b(12)||p.axes[1]<-.6,d:b(13)||p.axes[1]>.6,a:b(0),b:b(1),y:b(3)};
+ if(st.l&&!held.l)move(-1,0);if(st.r&&!held.r)move(1,0);if(st.u&&!held.u)move(0,-1);if(st.d&&!held.d)move(0,1);
+ if(st.a&&!held.a)act();if(st.b&&!held.b&&mode==='games'){mode='consoles';render()}if(st.y&&!held.y)remove();
+ held=st;
+},90);
+
+// ---- emulador ----
+async function play(g){
+ const c=CONSOLES.find(x=>x.id===g.console);
+ $('stage').classList.add('on');
+ const url=URL.createObjectURL(g.blob);
+ Object.assign(window,{EJS_player:'#game',EJS_core:c.core,EJS_gameUrl:url,EJS_gameName:g.title,EJS_pathtodata:EJS_CDN,EJS_startOnLoaded:true,EJS_color:'#4aa3ff'});
+ const s=document.createElement('script');s.src=EJS_CDN+'loader.js';document.body.appendChild(s);
+}
+$('quit').onclick=()=>location.reload(); // recarregar é a forma mais confiável de fechar o emulador
+
+if('serviceWorker' in navigator) navigator.serviceWorker.register("./sw.js");
+setConsole(0);
+</script>
+</body>
+</html>
