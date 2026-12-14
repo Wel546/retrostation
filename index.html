@@ -73,6 +73,7 @@ function f(){x.fillStyle='#05060a';x.fillRect(0,0,320,180);
  for(const o of q){o.a+=o.v;o.y-=o.d*.2;if(o.y<-40)o.y=220;x.save();x.translate(o.x|0,o.y|0);x.rotate(o.a);x.globalAlpha=.28;x.fillStyle=o.c;x.fillRect(-o.s/2,-o.s/2,o.s,o.s);x.globalAlpha=.6;x.strokeStyle=o.c;x.strokeRect(-o.s/2,-o.s/2,o.s,o.s);x.restore()}
  if(!still)setTimeout(()=>requestAnimationFrame(f),66)}
 f()})();
+</script>
 <script>
 const CONSOLES=[
  {id:'snes',name:'Super Nintendo',core:'snes9x',ext:'.sfc,.smc,.zip,.7z'},
