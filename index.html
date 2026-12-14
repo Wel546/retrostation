@@ -71,7 +71,7 @@ const q=[...Array(14)].map((_,i)=>({x:Math.random()*320,y:Math.random()*180,s:10
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 function f(){x.fillStyle='#05060a';x.fillRect(0,0,320,180);
  for(const o of q){o.a+=o.v;o.y-=o.d*.2;if(o.y<-40)o.y=220;x.save();x.translate(o.x|0,o.y|0);x.rotate(o.a);x.globalAlpha=.28;x.fillStyle=o.c;x.fillRect(-o.s/2,-o.s/2,o.s,o.s);x.globalAlpha=.6;x.strokeStyle=o.c;x.strokeRect(-o.s/2,-o.s/2,o.s,o.s);x.restore()}
- if(!still)setTimeout(()=>requestAnimationFrame(f),66)}
+ if(!still&&!window.__stop)setTimeout(()=>requestAnimationFrame(f),66)}
 f()})();
 </script>
 <script>
@@ -144,10 +144,13 @@ setInterval(()=>{
 // ---- emulador ----
 async function play(g){
  const c=CONSOLES.find(x=>x.id===g.console);
- $('stage').classList.add('on');
+ $('stage').classList.add('on'); window.__stop=1; // para o fundo animado e poupa processamento
+ let base=EJS_CDN;
+ try{const [a,b]=await Promise.all([fetch('data/loader.js',{method:'HEAD'}),fetch('data/cores/'+c.core+'-wasm.data',{method:'HEAD'})]);
+  if(a.ok&&b.ok) base=new URL('data/',location.href).href;}catch(e){}
  const url=URL.createObjectURL(g.blob);
- Object.assign(window,{EJS_player:'#game',EJS_core:c.core,EJS_gameUrl:url,EJS_gameName:g.title,EJS_pathtodata:EJS_CDN,EJS_startOnLoaded:true,EJS_color:'#4aa3ff'});
- const s=document.createElement('script');s.src=EJS_CDN+'loader.js';document.body.appendChild(s);
+ Object.assign(window,{EJS_player:'#game',EJS_core:c.core,EJS_gameUrl:url,EJS_gameName:g.title,EJS_pathtodata:base,EJS_startOnLoaded:true,EJS_color:'#4aa3ff'});
+ const s=document.createElement('script');s.src=base+'loader.js';document.body.appendChild(s);
 }
 $('quit').onclick=()=>location.reload(); // recarregar é a forma mais confiável de fechar o emulador
 
