@@ -78,16 +78,64 @@ input[type=file]{display:none}
 #toast{position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);z-index:15;padding:.6rem 1.1rem;background:#101a5e;border:3px solid #fff;display:none;max-width:90vw;text-align:center}
 #toast.on{display:block}
 @media (max-height:560px){.row{padding:.35rem .8rem;font-size:.8rem}.acts button{font-size:.6rem}}
+
+/* ===== launcher: menu lateral animado + fundo temático ===== */
+#bg{transition:opacity .28s}
+#bg::after{content:""}
+#home::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 30% 50%,transparent 20%,rgba(0,0,0,.55) 100%),repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px)}
+#home{--ac:#9b6bff;flex-direction:row;gap:3vw;padding-bottom:max(3vh,env(safe-area-inset-bottom))}
+#side{flex:0 0 clamp(200px,24vw,310px);display:flex;flex-direction:column;justify-content:center;gap:1.4rem;animation:sideIn .8s cubic-bezier(.2,.9,.2,1) both}
+@keyframes sideIn{from{transform:translateX(-120%);opacity:0}}
+#logo{display:flex;flex-direction:column;gap:.4rem;padding-left:.3rem}
+#logo b{font-size:1.25rem;letter-spacing:.22em;color:#fff}
+#logo b::after{content:"";display:block;height:3px;margin-top:.4rem;background:linear-gradient(90deg,var(--ac),transparent);transition:background .4s}
+#consoles{flex-direction:column;flex-wrap:nowrap;overflow:visible;margin:0;gap:.55rem}
+.con{display:flex;align-items:center;gap:.8rem;padding:.8rem 1rem;font-size:1rem;color:#c9c9d8;border:0;border-left:5px solid transparent;background:rgba(10,12,24,.55);backdrop-filter:blur(6px);
+ opacity:.72;transform:translateX(-12px);transition:transform .35s cubic-bezier(.2,1.2,.3,1),opacity .3s,background .35s,border-color .35s,box-shadow .35s}
+.con:hover{opacity:1;transform:translateX(0)}
+.con.sel{font-size:1.1rem;color:#fff;opacity:1;transform:translateX(18px) scale(1.05);border-left-color:var(--ac);
+ background:linear-gradient(90deg,color-mix(in srgb,var(--ac) 60%,#000),rgba(10,12,24,.65));box-shadow:0 0 30px color-mix(in srgb,var(--ac) 55%,transparent)}
+.bd{font-style:normal;font-size:.62rem;min-width:2.6rem;text-align:center;padding:.2rem .3rem;background:rgba(0,0,0,.55);border:1px solid var(--ac);color:var(--ac);letter-spacing:.08em}
+#home[data-m=games] .con.sel{opacity:.85;box-shadow:none}
+#clockbox{padding-left:.3rem;color:var(--dim);font-size:.9rem}
+#main{flex:1;min-width:0;display:flex;flex-direction:column}
+#title{font-size:clamp(1.8rem,4.2vw,3.4rem);margin:2vh 0 1vh;color:#fff;text-shadow:0 0 24px var(--ac),3px 3px 0 #000;animation:titleIn .5s both}
+@keyframes titleIn{from{opacity:0;transform:translateX(-30px)}}
+#panel{background:rgba(8,10,22,.45);backdrop-filter:blur(8px);border:0;border-top:2px solid var(--ac);box-shadow:none;transition:border-color .4s}
+.tile{transition:transform .28s cubic-bezier(.2,1.3,.3,1),box-shadow .3s;animation:tileIn .5s both;border-radius:3px}
+.tile:nth-child(2){animation-delay:.05s}.tile:nth-child(3){animation-delay:.1s}.tile:nth-child(4){animation-delay:.15s}.tile:nth-child(n+5){animation-delay:.2s}
+@keyframes tileIn{from{opacity:0;transform:translateY(28px) scale(.9)}}
+.tile.sel{transform:scale(1.12);z-index:2;outline-color:var(--ac);box-shadow:0 0 34px var(--ac);animation:glow .9s ease-in-out infinite alternate}
+@keyframes glow{to{box-shadow:0 0 12px var(--ac)}}
+@media (max-height:560px){
+ #home{gap:2vw}#side{flex-basis:clamp(150px,22vw,230px);gap:.6rem}#logo b{font-size:.9rem}#consoles{gap:.3rem}
+ .con{padding:.4rem .6rem;font-size:.82rem}.con.sel{font-size:.92rem}.bd{font-size:.52rem;min-width:2.1rem}
+ #title{display:block;font-size:1.4rem;margin:.5vh 0}#clockbox{display:none}
+}
+@media (max-aspect-ratio:1/1){
+ #home{flex-direction:column;gap:1.5vh}#side{flex-basis:auto;flex-direction:row;align-items:center;justify-content:space-between}
+ #logo b{display:none}#consoles{flex-direction:row;overflow-x:auto;scrollbar-width:none;flex:1;padding:.5rem 0}
+ .con{flex:0 0 auto}.con.sel{transform:translateY(-4px) scale(1.05)}#clockbox{display:none}
+}
+/* ícones de apps */
+.tile.app{background-size:58%;background-repeat:no-repeat;background-position:50% 38%;background-color:rgba(20,22,40,.85)}
+.tile.app .lbl{width:100%;text-align:center;font-size:.8em}
+@media (prefers-reduced-motion:reduce){#side,.tile,#title{animation:none}.tile.sel{animation:none}}
 </style>
 </head>
 <body>
 <canvas id="bg" width="320" height="180"></canvas>
-<div id="home">
-  <header class="win"><div class="sym"><i>△</i><i>○</i><i>✕</i><i>□</i></div><span><small>v4 &nbsp;</small><span id="clock"></span></span></header>
-  <div id="consoles"></div>
-  <h1 id="title"></h1>
-  <div id="panel" class="win"><div id="games"></div></div>
-  <div id="hint"><span>Setas: navegar &nbsp; Enter ou ✕: jogar &nbsp; C ou □: capa &nbsp; Delete ou △: apagar</span><span>Salvo neste aparelho</span></div>
+<div id="home" data-m="consoles">
+  <aside id="side">
+    <div id="logo"><div class="sym"><i>△</i><i>○</i><i>✕</i><i>□</i></div><b>RETRO STATION</b></div>
+    <nav id="consoles"></nav>
+    <div id="clockbox"><span id="clock"></span></div>
+  </aside>
+  <main id="main">
+    <h1 id="title"></h1>
+    <div id="panel" class="win"><div id="games"></div></div>
+    <div id="hint"><span>↑↓ plataforma &nbsp; → jogos &nbsp; Enter ou ✕: jogar &nbsp; C ou □: capa &nbsp; Delete ou △: apagar</span><span>Salvo neste aparelho</span></div>
+  </main>
 </div>
 <div id="stage"><div id="game"></div></div>
 <button id="quit">Sair do jogo</button>
@@ -95,13 +143,44 @@ input[type=file]{display:none}
 <div id="boot"><div class="sym"><i>△</i><i>○</i><i>✕</i><i>□</i></div><h2>RETRO STATION</h2></div>
 <script>
 setTimeout(()=>document.getElementById('boot').classList.add('off'),1800);
-// fundo estilo BIOS do PS1: cubos translúcidos num buffer de baixa resolução
-(()=>{const c=document.getElementById('bg'),x=c.getContext('2d'),cols=['#2fbf4a','#e0443a','#3a6be0','#d56ab0','#888'];
-const q=[...Array(14)].map((_,i)=>({x:Math.random()*320,y:Math.random()*180,s:10+Math.random()*26,a:Math.random()*6,v:.003+Math.random()*.008,d:.15+Math.random()*.3,c:cols[i%5]}));
-const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
-function f(){x.fillStyle='#05060a';x.fillRect(0,0,320,180);
- for(const o of q){o.a+=o.v;o.y-=o.d*.2;if(o.y<-40)o.y=220;x.save();x.translate(o.x|0,o.y|0);x.rotate(o.a);x.globalAlpha=.28;x.fillStyle=o.c;x.fillRect(-o.s/2,-o.s/2,o.s,o.s);x.globalAlpha=.6;x.strokeStyle=o.c;x.strokeRect(-o.s/2,-o.s/2,o.s,o.s);x.restore()}
- if(!still&&!window.__stop)setTimeout(()=>requestAnimationFrame(f),66)}
+// fundo temático por plataforma (arte desenhada em código, buffer de baixa resolução)
+(()=>{const c=document.getElementById('bg'),x=c.getContext('2d'),W=320,H=180,Q=[...Array(14)].map((_,i)=>({x:Math.random()*W,y:Math.random()*H,s:10+Math.random()*24,a:Math.random()*6,v:.004+Math.random()*.008,d:.2+Math.random()*.3,i}));
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches,RGB=['#2fbf4a','#e0443a','#3a6be0','#d56ab0'];
+const dia=(cx,cy,w,h)=>{x.beginPath();x.moveTo(cx,cy-h);x.lineTo(cx+w,cy);x.lineTo(cx,cy+h);x.lineTo(cx-w,cy);x.closePath()};
+const TH={
+ snes:{bg:['#2a1650','#0b0618'],ac:'#9b6bff',d(t){ // botões coloridos em losango
+  const P=[[0,-1,'#e8c630'],[1,0,'#3a6be0'],[0,1,'#2fbf4a'],[-1,0,'#e0443a']];
+  for(let k=0;k<3;k++){const cx=60+k*100+Math.sin(t/2+k)*10,cy=90+Math.cos(t/3+k*2)*22,s=20+k*7;
+   for(const [a,b,col] of P){x.beginPath();x.arc(cx+a*s,cy+b*s,s*.55,0,7);x.globalAlpha=.35;x.fillStyle=col;x.fill();x.globalAlpha=.8;x.strokeStyle=col;x.stroke()}}}},
+ gba:{bg:['#1d1670','#07041f'],ac:'#7f86ff',d(t){ // portáteis flutuando
+  x.strokeStyle=x.fillStyle='#9a98ff';x.lineWidth=1.5;
+  for(let k=0;k<2;k++){x.save();x.translate(80+k*160,90+Math.sin(t/2+k*3)*9);x.rotate(Math.sin(t/4+k)*.12);
+   x.globalAlpha=.6;x.strokeRect(-70,-34,140,68);x.globalAlpha=.3;x.fillRect(-30,-24,60,40);
+   x.fillRect(-58,-6,16,4);x.fillRect(-52,-12,4,16);x.beginPath();x.arc(50,-4,5,0,7);x.arc(60,-10,5,0,7);x.fill();x.restore()}}},
+ n64:{bg:['#0f2a3a','#04080c'],ac:'#3fd0a0',d(t){ // losangos 3D girando nas 4 cores
+  const C=['#e0443a','#2fbf4a','#3a6be0','#f0c52a'];
+  for(let k=0;k<9;k++){const w=Math.abs(Math.cos(t/2+k))*24+3,cx=15+k*38,cy=90+Math.sin(t+k*1.7)*55;
+   dia(cx,cy,w,26);x.globalAlpha=.4;x.fillStyle=C[k%4];x.fill();x.globalAlpha=.85;x.strokeStyle=C[k%4];x.stroke()}}},
+ ps1:{bg:['#141a40','#05060a'],ac:'#6c93ff',d(t){ // cubos e símbolos
+  x.font='bold 30px sans-serif';x.textAlign='center';
+  for(const o of Q){o.a+=o.v;o.y-=o.d*.2;if(o.y<-40)o.y=H+40;const col=RGB[o.i%4];x.save();x.translate(o.x,o.y);x.rotate(o.a);
+   if(o.i%2){x.globalAlpha=.5;x.fillStyle=col;x.fillText('△○✕□'[o.i%4],0,10)}
+   else{x.globalAlpha=.28;x.fillStyle=col;x.fillRect(-o.s/2,-o.s/2,o.s,o.s);x.globalAlpha=.7;x.strokeStyle=col;x.strokeRect(-o.s/2,-o.s/2,o.s,o.s)}x.restore()}}},
+ apps:{bg:['#0f2a4a','#04080f'],ac:'#4aa3ff',d(t){ // ícones de apps flutuando
+  for(let k=0;k<14;k++){const w=26+(k%3)*10,cx=(k*61)%330,cy=((k*37+t*(6+k%4*3))%230)-25;
+   x.beginPath();x.roundRect?x.roundRect(cx-w/2,cy-w/2,w,w,w*.28):x.rect(cx-w/2,cy-w/2,w,w);
+   x.globalAlpha=.2;x.fillStyle=RGB[k%4];x.fill();x.globalAlpha=.6;x.strokeStyle=RGB[k%4];x.stroke()}}},
+ cfg:{bg:['#222633','#07080c'],ac:'#9aa4c0',d(t){ // engrenagens
+  x.strokeStyle='#9aa4c0';x.globalAlpha=.4;x.lineWidth=7;
+  for(let k=0;k<3;k++){x.beginPath();x.setLineDash([5,5]);x.lineDashOffset=t*(k%2?8:-8);x.arc(70+k*90,90+(k%2?25:-25),30+k*8,0,7);x.stroke()}x.setLineDash([])}}
+};
+let cur='snes',t0=performance.now(),run=false;
+const root=document.documentElement;root.style.setProperty('--ac',TH.snes.ac);
+document.getElementById('home').style.setProperty('--ac',TH.snes.ac);
+window.setTheme=id=>{if(id===cur||!TH[id])return;c.style.opacity=0;setTimeout(()=>{cur=id;document.getElementById('home').style.setProperty('--ac',TH[id].ac);c.style.opacity=1;if(still)f()},280)};
+function f(){const h=TH[cur],t=(performance.now()-t0)/1000,g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,h.bg[0]);g.addColorStop(1,h.bg[1]);
+ x.globalAlpha=1;x.fillStyle=g;x.fillRect(0,0,W,H);x.lineWidth=1;h.d(t);x.globalAlpha=1;
+ if(!still&&!window.__stop)setTimeout(()=>requestAnimationFrame(f),50)}
 f()})();
 </script>
 <script>
@@ -111,7 +190,17 @@ const CONSOLES=[
  {id:'n64',name:'Nintendo 64',core:'mupen64plus_next',ext:'.z64,.n64,.v64,.zip,.7z'},
  {id:'ps1',name:'PlayStation',core:'pcsx_rearmed',ext:'.bin,.iso,.chd,.pbp,.img,.zip,.7z'}
 ];
-const TABS=[...CONSOLES,{id:'cfg',name:'Ajustes'}], CFG=CONSOLES.length;
+const callApps=(m,o)=>Capacitor.Plugins&&Capacitor.Plugins.Apps?Capacitor.Plugins.Apps[m](o||{}):Capacitor.nativePromise('Apps',m,o||{});
+const NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&((Capacitor.Plugins&&Capacitor.Plugins.Apps)||(Capacitor.PluginHeaders||[]).some(h=>h.name==='Apps')));
+const TABS=[...CONSOLES,...(NATIVE?[{id:'apps',name:'Apps'}]:[]),{id:'cfg',name:'Ajustes'}], CFG=TABS.length-1, APPS=NATIVE?CONSOLES.length:-1;
+let APPLIST=null;
+async function loadApps(){
+ games=[];
+ try{if(!APPLIST)APPLIST=(await callApps('list')).apps}catch(e){toast('Não consegui listar os apps');APPLIST=[]}
+ games=APPLIST.map(a=>({src:'app',title:a.name,pkg:a.pkg,cover:'data:image/png;base64,'+a.icon}));
+}
+const launchApp=g=>callApps('launch',{pkg:g.pkg}).catch(()=>toast('Não consegui abrir esse app'));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)APPLIST=null});
 const SHADERS=[['Nenhum',null],['CRT (tubo antigo)','crt-easymode.glslp']];
 const EJS_CDN='https://cdn.emulatorjs.org/stable/data/';
 const HAS_DIR=!!window.showDirectoryPicker;
@@ -161,13 +250,15 @@ async function loadGames(){
 const rows=()=>[['Sons do menu',S.snd?'Ligado':'Desligado'],['Volume dos sons',S.vol*10+'%'],['Filtro de imagem',SHADERS[S.shader][0]],
  ['Tela cheia ao jogar',S.full?'Sim':'Não'],['Exportar saves e capas','Salvar arquivo'],['Importar backup','Escolher arquivo']];
 function render(){
- $('consoles').innerHTML=TABS.map((c,i)=>`<div class="con ${i===ci?'sel':''}" data-i="${i}">${c.name}</div>`).join('');
+ $('home').dataset.m=mode;
+ $('consoles').innerHTML=TABS.map((c,i)=>`<div class="con ${i===ci?'sel':''}" data-i="${i}"><em class="bd">${c.id==='cfg'?'⚙':c.id.toUpperCase()}</em>${c.name}</div>`).join('');
  $('title').textContent=TABS[ci].name;
  const G=$('games');
  if(ci===CFG){G.className='list';G.innerHTML=rows().map((r,i)=>`<div class="row ${mode==='games'&&i===gi?'sel':''}" data-i="${i}"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')}
  else{G.className='';
-  const t=games.map((g,i)=>`<div class="tile ${g.cover?'cv':''} ${mode==='games'&&i===gi?'sel':''}" data-i="${i}" style="${g.cover?`background-image:url(${g.cover})`:''}"><span class="lbl">${esc(g.title)}</span><span class="acts"><button data-a="cover">Capa</button>${g.src==='db'?'<button data-a="del">Apagar</button>':''}</span></div>`);
+  const t=games.map((g,i)=>`<div class="tile ${g.cover?'cv':''} ${g.src==='app'?'app':''} ${mode==='games'&&i===gi?'sel':''}" data-i="${i}" style="${g.cover?`background-image:url(${g.cover})`:''}"><span class="lbl">${esc(g.title)}</span><span class="acts">${g.src==='app'?'':'<button data-a="cover">Capa</button>'}${g.src==='db'?'<button data-a="del">Apagar</button>':''}</span></div>`);
   const n=games.length;
+  if(ci===APPS){G.innerHTML=t.join('');const s=document.querySelector('#games .sel');if(s)s.scrollIntoView({inline:'center',block:'nearest'});return}
   t.push(`<div class="tile add ${mode==='games'&&gi===n?'sel':''}" data-i="${n}"><b class="plus">+</b>Novo jogo</div>`);
   if(HAS_DIR)t.push(`<div class="tile add ${mode==='games'&&gi===n+1?'sel':''}" data-i="${n+1}"><b class="plus">▣</b>${folderState==='none'?'Escolher pasta':folderState==='need'?'Liberar pasta':esc(folder.name)+'<br>(trocar)'}</div>`);
   G.innerHTML=t.join('')}
@@ -176,12 +267,13 @@ function render(){
 const clock=()=>$('clock').textContent=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 setInterval(clock,10000);clock();
 
-async function setConsole(i){ci=(i+TABS.length)%TABS.length;gi=0;await loadGames();render()}
+async function setConsole(i){ci=(i+TABS.length)%TABS.length;gi=0;setTheme(TABS[ci].id);await loadGames();if(ci===APPS)await loadApps();render()}
 function move(dx,dy){
- if(mode==='consoles'){if(dx){setConsole(ci+dx);sfx('nav')}else if(dy>0){mode='games';gi=0;render();sfx('nav')}return}
+ if(mode==='consoles'){if(dy){setConsole(ci+dy);sfx('nav')}else if(dx>0){mode='games';gi=0;render();sfx('nav')}return}
  if(ci===CFG){ if(dy){ if(dy<0&&gi===0){mode='consoles';sfx('back')}else{gi=Math.max(0,Math.min(rows().length-1,gi+dy));sfx('nav')} render() } else if(dx)rowAct(gi,dx); return }
- if(dy<0){mode='consoles';render();sfx('back')}
- else if(dx){const n=games.length+(HAS_DIR?1:0),g=Math.max(0,Math.min(n,gi+dx));if(g!==gi){gi=g;sfx('nav');render()}}
+ if(dy)return;
+ if(dx<0&&gi===0){mode='consoles';render();sfx('back');return}
+ if(dx){const n=ci===APPS?games.length-1:games.length+(HAS_DIR?1:0),g=Math.max(0,Math.min(n,gi+dx));if(g!==gi){gi=g;sfx('nav');render()}}
 }
 function rowAct(i,d){
  if(i===0)S.snd=!S.snd;else if(i===1)S.vol=(S.vol+d+11)%11;else if(i===2)S.shader=(S.shader+d+SHADERS.length)%SHADERS.length;else if(i===3)S.full=!S.full;
@@ -192,6 +284,7 @@ function act(){
  if(mode==='consoles'){mode='games';gi=0;render();sfx('ok');return}
  if(ci===CFG){rowAct(gi,1);return}
  sfx('ok');
+ if(ci===APPS){const g=games[gi];if(g)launchApp(g);return}
  if(gi===games.length)return pickFiles();
  if(HAS_DIR&&gi===games.length+1)return dirAct();
  play(games[gi]);
@@ -199,7 +292,7 @@ function act(){
 function pickFiles(){$('picker').accept=CONSOLES[ci].ext;$('picker').click()}
 async function chooseDir(){try{const h=await showDirectoryPicker({id:CONSOLES[ci].id,mode:'read'});await kvSet('dir:'+CONSOLES[ci].id,h);await loadGames();render()}catch(e){}}
 async function dirAct(){if(folder&&folderState==='need'){if(await perm(folder,true)){await loadGames();render()}return}chooseDir()}
-function askCover(){const g=games[gi];if(mode==='games'&&ci!==CFG&&g){coverFor=g;$('cov').click()}}
+function askCover(){const g=games[gi];if(mode==='games'&&ci!==CFG&&ci!==APPS&&g){coverFor=g;$('cov').click()}}
 async function remove(){
  if(mode!=='games'||ci===CFG)return;
  if(HAS_DIR&&gi===games.length+1){if(folder&&confirm('Desvincular a pasta de '+CONSOLES[ci].name+'? Os arquivos não são apagados.')){await kvDel('dir:'+CONSOLES[ci].id);await loadGames();render()}return}
@@ -308,6 +401,8 @@ async function play(g){
  const s=document.createElement('script');s.src=base+'loader.js';document.body.appendChild(s);
 }
 $('quit').onclick=()=>location.reload();
+// botão voltar do Android: sai do jogo ou volta ao menu lateral (launcher nunca fecha)
+addEventListener('hwback',()=>{if($('stage').classList.contains('on'))location.reload();else if(mode==='games'){mode='consoles';render();sfx('back')}});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js');
 setConsole(0);
 </script>
