@@ -48,6 +48,24 @@ input[type=file]{display:none}
 #boot.off{opacity:0;pointer-events:none}
 :focus-visible{outline:3px solid #ffe14a;outline-offset:3px}
 @media (prefers-reduced-motion:reduce){.tile.sel{animation:none}#boot{transition:none}}
+/* ajuste para telas baixas (celular na horizontal) */
+#home{padding-left:max(4vw,env(safe-area-inset-left));padding-right:max(4vw,env(safe-area-inset-right))}
+#consoles{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.con{white-space:nowrap;flex:0 0 auto}
+#panel{min-height:0}
+#games{align-items:center}
+.tile{flex-basis:min(clamp(130px,15vw,200px),36vh);width:min(clamp(130px,15vw,200px),36vh)}
+@media (max-height:560px){
+ #home{padding-top:max(1.5vh,env(safe-area-inset-top));padding-bottom:1.5vh}
+ header{padding:.25rem .8rem}.sym{font-size:1rem}
+ #consoles{margin-top:1.5vh;gap:.5rem}
+ .con{padding:.4rem .8rem;font-size:.85rem}.con.sel{font-size:1rem}
+ #title{display:none}
+ #panel{margin-top:1.5vh;padding:.4rem}
+ #games{padding:.7rem .5rem;gap:.8rem}
+ .tile{font-size:.8rem;padding:.5rem}.tile::before{width:18px;height:18px}.plus{font-size:1.8rem}
+ #hint{display:none}
+}
 </style>
 </head>
 <body>
