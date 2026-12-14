@@ -30,6 +30,7 @@ jobs:
       - run: npx cap add android
       - run: sed -i 's/<activity/<activity android:screenOrientation="sensorLandscape"/' android/app/src/main/AndroidManifest.xml
       - run: npx cap sync android
+      - run: node scripts/setup-android.js
       - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
