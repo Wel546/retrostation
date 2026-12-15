@@ -117,6 +117,11 @@ input[type=file]{display:none}
  #logo b{display:none}#consoles{flex-direction:row;overflow-x:auto;scrollbar-width:none;flex:1;padding:.5rem 0}
  .con{flex:0 0 auto}.con.sel{transform:translateY(-4px) scale(1.05)}#clockbox{display:none}
 }
+/* editor de botões de toque */
+#padedit,#padreset{position:fixed;top:max(10px,env(safe-area-inset-top));z-index:9;display:none;width:2.3rem;height:2.3rem;padding:0;border:3px solid;border-color:#c4c4d2 #14141a #14141a #c4c4d2;background:#34343e;color:#fff;font:inherit;font-size:1.05rem;line-height:1;cursor:pointer;opacity:.65}
+#padedit{left:calc(50% - 2.5rem)}#padreset{left:calc(50% + .2rem)}
+#padedit.on,#padedit:active,#padreset:active{opacity:1}
+#padov{position:fixed;inset:0;z-index:8;touch-action:none;user-select:none;-webkit-user-select:none;background:rgba(0,0,0,.28)}
 /* ícones de apps */
 .tile.app{background-size:58%;background-repeat:no-repeat;background-position:50% 38%;background-color:rgba(20,22,40,.85)}
 .tile.app .lbl{width:100%;text-align:center;font-size:.8em}
@@ -139,6 +144,7 @@ input[type=file]{display:none}
 </div>
 <div id="stage"><div id="game"></div></div>
 <button id="quit">Sair do jogo</button>
+<button id="padedit" title="Mover botões">✥</button><button id="padreset" title="Layout padrão">⟲</button>
 <input type="file" id="picker" multiple><input type="file" id="cov" accept="image/*"><input type="file" id="imp" accept=".json,application/json"><div id="toast"></div>
 <div id="boot"><div class="sym"><i>△</i><i>○</i><i>✕</i><i>□</i></div><h2>RETRO STATION</h2></div>
 <script>
@@ -428,7 +434,7 @@ async function play(g){
  let base=EJS_CDN;
  try{const [a,b]=await Promise.all([fetch('data/loader.js',{method:'HEAD'}),fetch('data/cores/'+c.core+'-wasm.data',{method:'HEAD'})]);
   if(a.ok&&b.ok)base=new URL('data/',location.href).href}catch(e){}
- const opts={'save-save-interval':'30'};try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}if(SHADERS[S.shader][1])opts.shader=SHADERS[S.shader][1];
+ const opts={'save-save-interval':'30','save-state-location':'browser'}; // save state fica no aparelho (o padrão é baixar um arquivo, que não funciona no celular)try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}if(SHADERS[S.shader][1])opts.shader=SHADERS[S.shader][1];
  Object.assign(window,{EJS_player:'#game',EJS_core:c.core,EJS_gameUrl:URL.createObjectURL(file),EJS_gameName:g.title,EJS_pathtodata:base,EJS_startOnLoaded:true,EJS_color:'#4aa3ff',EJS_defaultOptions:opts});
  const s=document.createElement('script');s.src=base+'loader.js';document.body.appendChild(s);
 }
@@ -437,10 +443,51 @@ const flushSave=async()=>{try{const em=window.EJS_emulator;if($('stage').classLi
 let leaving=false;
 async function exitGame(){if(leaving)return;leaving=true;toast('Salvando...');await flushSave();setTimeout(()=>location.reload(),700)}
 $('quit').onclick=exitGame;
+// ---- editor de botões de toque: arrastar o direcional e os botões; posição salva por plataforma e orientação ----
+const PADK=()=>'retro.pad.'+CONSOLES[ci].id+'.'+(innerWidth>innerHeight?'l':'p');
+let padOff={},padEditing=false,padOv=null,padRootLast=null;const padBase=new WeakMap(),padApplied=new Set();
+const padRoot=()=>document.querySelector('.ejs_virtualGamepad_parent');
+const padPath=(el,r)=>{const a=[];while(el&&el!==r){a.unshift([...el.parentElement.children].indexOf(el));el=el.parentElement}return a.join('.')};
+const padFind=(path,r)=>{let el=r;for(const i of path.split('.')){el=el&&el.children[+i]}return el};
+function padApply(el,fx,fy){if(!padBase.has(el)){const t=getComputedStyle(el).transform;padBase.set(el,t==='none'?'':t)}
+ el.style.transform='translate('+fx*innerWidth+'px,'+fy*innerHeight+'px) '+padBase.get(el);padApplied.add(el)}
+function padLoad(){try{padOff=JSON.parse(localStorage.getItem(PADK())||'{}')}catch(e){padOff={}}}
+function padReapply(){const r=padRoot();if(!r)return;
+ for(const el of padApplied)el.style.transform=padBase.get(el)||'';padApplied.clear();
+ padLoad();for(const k in padOff){const el=padFind(k,r);if(el&&el!==r)padApply(el,padOff[k][0],padOff[k][1])}}
+function padReset(){const r=padRoot();for(const el of padApplied)el.style.transform=padBase.get(el)||'';padApplied.clear();padOff={};
+ try{localStorage.removeItem(PADK())}catch(e){}toast('Layout padrão restaurado')}
+function padEdit(on){
+ padEditing=on;$('padedit').textContent=on?'✓':'✥';$('padedit').classList.toggle('on',on);$('padreset').style.display=on?'block':'none';
+ if(!on){if(padOv)padOv.remove();padOv=null;return}
+ const r=padRoot();if(!r){padEditing=false;return}
+ padLoad();toast('Arraste os botões. Toque em ✓ para terminar');
+ const ov=padOv=document.createElement('div');ov.id='padov';document.body.appendChild(ov);
+ let cur=null,sx=0,sy=0,o0=[0,0],path='',fx=0,fy=0;
+ ov.onpointerdown=e=>{
+  const hit=document.elementsFromPoint(e.clientX,e.clientY).find(el=>r.contains(el)&&el!==r);if(!hit)return;
+  let el=hit;const lim=innerWidth*innerHeight*.25;
+  while(el.parentElement&&el.parentElement!==r){const b=el.parentElement.getBoundingClientRect();if(b.width*b.height>lim)break;el=el.parentElement}
+  cur=el;path=padPath(el,r);sx=e.clientX;sy=e.clientY;o0=padOff[path]||[0,0];fx=o0[0];fy=o0[1];
+  try{ov.setPointerCapture(e.pointerId)}catch(er){}el.style.outline='2px dashed #4aa3ff'};
+ ov.onpointermove=e=>{if(!cur)return;fx=o0[0]+(e.clientX-sx)/innerWidth;fy=o0[1]+(e.clientY-sy)/innerHeight;padApply(cur,fx,fy)};
+ ov.onpointerup=ov.onpointercancel=()=>{if(!cur)return;
+  const b=cur.getBoundingClientRect();let dx=0,dy=0; // mantém dentro da tela
+  if(b.left<0)dx=-b.left;else if(b.right>innerWidth)dx=innerWidth-b.right;if(b.top<0)dy=-b.top;else if(b.bottom>innerHeight)dy=innerHeight-b.bottom;
+  if(dx||dy){fx+=dx/innerWidth;fy+=dy/innerHeight;padApply(cur,fx,fy)}
+  padOff[path]=[fx,fy];try{localStorage.setItem(PADK(),JSON.stringify(padOff))}catch(er){}
+  cur.style.outline='';cur=null}}
+$('padedit').onclick=()=>padEdit(!padEditing);$('padreset').onclick=padReset;
+addEventListener('resize',()=>{if(!padEditing)setTimeout(padReapply,200)});
+setInterval(()=>{ // só aparece quando o jogo tem controles de toque na tela
+ const r=$('stage').classList.contains('on')?padRoot():null,ok=!!r&&getComputedStyle(r).display!=='none';
+ $('padedit').style.display=ok?'block':'none';if(!ok){if(padEditing)padEdit(false);$('padreset').style.display='none'}
+ if(r!==padRootLast){padRootLast=r;if(r)[300,1500,4000].forEach(t=>setTimeout(padReapply,t))}},800);
+
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushSave()});
 addEventListener('pagehide',flushSave);
 // botão voltar do Android: sai do jogo ou volta ao menu lateral (launcher nunca fecha)
-addEventListener('hwback',()=>{if($('stage').classList.contains('on'))exitGame();else if(mode==='games'){mode='consoles';render();sfx('back')}});
+addEventListener('hwback',()=>{if(padEditing)padEdit(false);else if($('stage').classList.contains('on'))exitGame();else if(mode==='games'){mode='consoles';render();sfx('back')}});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js');
 setConsole(0);
 </script>
