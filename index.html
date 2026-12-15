@@ -428,13 +428,19 @@ async function play(g){
  let base=EJS_CDN;
  try{const [a,b]=await Promise.all([fetch('data/loader.js',{method:'HEAD'}),fetch('data/cores/'+c.core+'-wasm.data',{method:'HEAD'})]);
   if(a.ok&&b.ok)base=new URL('data/',location.href).href}catch(e){}
- const opts={};if(SHADERS[S.shader][1])opts.shader=SHADERS[S.shader][1];
+ const opts={'save-save-interval':'30'};try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}if(SHADERS[S.shader][1])opts.shader=SHADERS[S.shader][1];
  Object.assign(window,{EJS_player:'#game',EJS_core:c.core,EJS_gameUrl:URL.createObjectURL(file),EJS_gameName:g.title,EJS_pathtodata:base,EJS_startOnLoaded:true,EJS_color:'#4aa3ff',EJS_defaultOptions:opts});
  const s=document.createElement('script');s.src=base+'loader.js';document.body.appendChild(s);
 }
-$('quit').onclick=()=>location.reload();
+// grava o save do jogo (SRAM) no aparelho; sem isso, sair rápido perdia o progresso
+const flushSave=async()=>{try{const em=window.EJS_emulator;if($('stage').classList.contains('on')&&em&&em.saveSaveFiles)await em.saveSaveFiles()}catch(e){}};
+let leaving=false;
+async function exitGame(){if(leaving)return;leaving=true;toast('Salvando...');await flushSave();setTimeout(()=>location.reload(),700)}
+$('quit').onclick=exitGame;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushSave()});
+addEventListener('pagehide',flushSave);
 // botão voltar do Android: sai do jogo ou volta ao menu lateral (launcher nunca fecha)
-addEventListener('hwback',()=>{if($('stage').classList.contains('on'))location.reload();else if(mode==='games'){mode='consoles';render();sfx('back')}});
+addEventListener('hwback',()=>{if($('stage').classList.contains('on'))exitGame();else if(mode==='games'){mode='consoles';render();sfx('back')}});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js');
 setConsole(0);
 </script>
