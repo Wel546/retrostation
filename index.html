@@ -197,8 +197,16 @@ const CONSOLES=[
  {id:'ps1',name:'PlayStation',core:'pcsx_rearmed',ext:'.bin,.iso,.chd,.pbp,.img,.zip,.7z'}
 ];
 const callApps=(m,o)=>Capacitor.Plugins&&Capacitor.Plugins.Apps?Capacitor.Plugins.Apps[m](o||{}):Capacitor.nativePromise('Apps',m,o||{});
-const callFiles=(m,o)=>Capacitor.Plugins&&Capacitor.Plugins.Files?Capacitor.Plugins.Files[m](o||{}):Capacitor.nativePromise('Files',m,o||{});
-const NF=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&((Capacitor.Plugins&&Capacitor.Plugins.Files)||(Capacitor.PluginHeaders||[]).some(h=>h.name==='Files')));
+const DESK=window.retroDesktop||null,deskOK=new Set(); // exe de Windows (Electron)
+async function deskFiles(m,o){
+ if(m==='pickFolder'){const r=await DESK.pickFolder();if(!r)throw new Error('cancelado');deskOK.add(r.path);return{uri:r.path,name:r.name}}
+ if(!deskOK.has(o.uri)){await DESK.allow(o.uri);deskOK.add(o.uri)}
+ if(m==='listFolder')return{files:(await DESK.list(o.uri)).map(n=>({name:n,uri:o.uri}))};
+ if(m==='readFile'){const u=await DESK.readFile(o.uri,o.name);return u?{found:true,data:sdB64(new Uint8Array(u))}:{found:false}}
+ if(m==='writeFile'){await DESK.writeFile(o.uri,o.name,sdUn64(o.data));return{}}
+}
+const callFiles=(m,o)=>DESK?deskFiles(m,o||{}):(Capacitor.Plugins&&Capacitor.Plugins.Files?Capacitor.Plugins.Files[m](o||{}):Capacitor.nativePromise('Files',m,o||{}));
+const NF=!!DESK||!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&((Capacitor.Plugins&&Capacitor.Plugins.Files)||(Capacitor.PluginHeaders||[]).some(h=>h.name==='Files')));
 const NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&((Capacitor.Plugins&&Capacitor.Plugins.Apps)||(Capacitor.PluginHeaders||[]).some(h=>h.name==='Apps')));
 const TABS=[...CONSOLES,...(NATIVE?[{id:'apps',name:'Apps'}]:[]),{id:'cfg',name:'Ajustes'}], CFG=TABS.length-1, APPS=NATIVE?CONSOLES.length:-1;
 let APPLIST=null;
@@ -310,7 +318,10 @@ async function chooseDir(){try{const id=CONSOLES[ci].id;
  if(NF){const r=await callFiles('pickFolder');await kvSet('dir:'+id,{native:true,uri:r.uri,name:r.name})}
  else{const h=await showDirectoryPicker({id,mode:'read'});await kvSet('dir:'+id,h)}
  await loadGames();render()}catch(e){}}
-async function nativeFile(h){const r=await callFiles('copyToCache',{uri:h.uri,name:h.name});const b=await (await fetch(Capacitor.convertFileSrc('file://'+r.path))).blob();return new File([b],h.name)}
+async function nativeFile(h){let url;
+ if(DESK){if(!deskOK.has(h.uri)){await DESK.allow(h.uri);deskOK.add(h.uri)}url='/_rom?dir='+encodeURIComponent(h.uri)+'&name='+encodeURIComponent(h.name)}
+ else{const r=await callFiles('copyToCache',{uri:h.uri,name:h.name});url=Capacitor.convertFileSrc('file://'+r.path)}
+ return new File([await (await fetch(url)).blob()],h.name)}
 async function dirAct(){if(folder&&folder.native&&folderState==='need')return chooseDir();if(folder&&folderState==='need'){if(await perm(folder,true)){await loadGames();render()}return}chooseDir()}
 function askCover(){const g=games[gi];if(mode==='games'&&ci!==CFG&&ci!==APPS&&g){coverFor=g;$('cov').click()}}
 async function remove(){
