@@ -118,8 +118,8 @@ input[type=file]{display:none}
  .con{flex:0 0 auto}.con.sel{transform:translateY(-4px) scale(1.05)}#clockbox{display:none}
 }
 /* editor de botões de toque */
-#padedit,#padreset{position:fixed;top:max(10px,env(safe-area-inset-top));z-index:9;display:none;width:2.3rem;height:2.3rem;padding:0;border:3px solid;border-color:#c4c4d2 #14141a #14141a #c4c4d2;background:#34343e;color:#fff;font:inherit;font-size:1.05rem;line-height:1;cursor:pointer;opacity:.65}
-#padedit{left:calc(50% - 2.5rem)}#padreset{left:calc(50% + .2rem)}
+#padedit,#padreset,#sdload{position:fixed;top:max(10px,env(safe-area-inset-top));z-index:9;display:none;width:2.3rem;height:2.3rem;padding:0;border:3px solid;border-color:#c4c4d2 #14141a #14141a #c4c4d2;background:#34343e;color:#fff;font:inherit;font-size:1.05rem;line-height:1;cursor:pointer;opacity:.65}
+#sdload{left:calc(50% + 2.9rem)}#padedit{left:calc(50% - 2.5rem)}#padreset{left:calc(50% + .2rem)}
 #padedit.on,#padedit:active,#padreset:active{opacity:1}
 #padov{position:fixed;inset:0;z-index:8;touch-action:none;user-select:none;-webkit-user-select:none;background:rgba(0,0,0,.28)}
 /* ícones de apps */
@@ -144,7 +144,7 @@ input[type=file]{display:none}
 </div>
 <div id="stage"><div id="game"></div></div>
 <button id="quit">Sair do jogo</button>
-<button id="padedit" title="Mover botões">✥</button><button id="padreset" title="Layout padrão">⟲</button>
+<button id="sdload" title="Carregar o save state da pasta">⤓</button><button id="padedit" title="Mover botões">✥</button><button id="padreset" title="Layout padrão">⟲</button>
 <input type="file" id="picker" multiple><input type="file" id="cov" accept="image/*"><input type="file" id="imp" accept=".json,application/json"><div id="toast"></div>
 <div id="boot"><div class="sym"><i>△</i><i>○</i><i>✕</i><i>□</i></div><h2>RETRO STATION</h2></div>
 <script>
@@ -197,6 +197,8 @@ const CONSOLES=[
  {id:'ps1',name:'PlayStation',core:'pcsx_rearmed',ext:'.bin,.iso,.chd,.pbp,.img,.zip,.7z'}
 ];
 const callApps=(m,o)=>Capacitor.Plugins&&Capacitor.Plugins.Apps?Capacitor.Plugins.Apps[m](o||{}):Capacitor.nativePromise('Apps',m,o||{});
+const callFiles=(m,o)=>Capacitor.Plugins&&Capacitor.Plugins.Files?Capacitor.Plugins.Files[m](o||{}):Capacitor.nativePromise('Files',m,o||{});
+const NF=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&((Capacitor.Plugins&&Capacitor.Plugins.Files)||(Capacitor.PluginHeaders||[]).some(h=>h.name==='Files')));
 const NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&((Capacitor.Plugins&&Capacitor.Plugins.Apps)||(Capacitor.PluginHeaders||[]).some(h=>h.name==='Apps')));
 const TABS=[...CONSOLES,...(NATIVE?[{id:'apps',name:'Apps'}]:[]),{id:'cfg',name:'Ajustes'}], CFG=TABS.length-1, APPS=NATIVE?CONSOLES.length:-1;
 let APPLIST=null;
@@ -209,7 +211,7 @@ const launchApp=g=>callApps('launch',{pkg:g.pkg}).catch(()=>toast('Não consegui
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)APPLIST=null});
 const SHADERS=[['Nenhum',null],['CRT (tubo antigo)','crt-easymode.glslp']];
 const EJS_CDN='https://cdn.emulatorjs.org/stable/data/';
-const HAS_DIR=!!window.showDirectoryPicker;
+const HAS_DIR=!!window.showDirectoryPicker||NF;
 let ci=0,gi=0,games=[],mode='consoles',folder=null,folderState='none',coverFor=null,urls=[];
 const S={snd:true,vol:6,shader:0,full:true};
 try{Object.assign(S,JSON.parse(localStorage.getItem('retro.set')||'{}'))}catch(e){}
@@ -237,7 +239,7 @@ const db=new Promise((ok,err)=>{const r=indexedDB.open('retro',2);
 const tx=async(st,m,f)=>{const d=await db;return new Promise((ok,err)=>{const t=d.transaction(st,m);const r=f(t.objectStore(st));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>err(t.error)})};
 const kvGet=k=>tx('kv','readonly',s=>s.get(k)),kvSet=(k,v)=>tx('kv','readwrite',s=>s.put(v,k)),kvDel=k=>tx('kv','readwrite',s=>s.delete(k));
 
-async function perm(h,ask){try{let q=await h.queryPermission({mode:'read'});if(q==='granted')return true;if(ask)return (await h.requestPermission({mode:'read'}))==='granted'}catch(e){}return false}
+async function perm(h,ask){if(h&&h.native)return true;try{let q=await h.queryPermission({mode:'read'});if(q==='granted')return true;if(ask)return (await h.requestPermission({mode:'read'}))==='granted'}catch(e){}return false}
 
 async function loadGames(){
  urls.forEach(URL.revokeObjectURL);urls=[];games=[];folder=null;folderState='none';
@@ -245,7 +247,10 @@ async function loadGames(){
  const all=await tx('roms','readonly',s=>s.getAll());
  games=all.filter(g=>g.console===c.id).map(g=>({...g,src:'db'}));
  folder=(await kvGet('dir:'+c.id))||null;
- if(folder){ if(await perm(folder,false)){ folderState='ok'; const ex=c.ext.split(',');
+ if(folder&&folder.native){try{const ex=c.ext.split(',');folderState='ok';
+   for(const f of (await callFiles('listFolder',{uri:folder.uri})).files)if(ex.some(x=>f.name.toLowerCase().endsWith(x)))
+    games.push({src:'dir',console:c.id,title:f.name.replace(/\.[^.]+$/,''),fileName:f.name,handle:{native:true,uri:f.uri,name:f.name}})}catch(e){folderState='need'}}
+ else if(folder){ if(await perm(folder,false)){ folderState='ok'; const ex=c.ext.split(',');
    try{for await(const [n,h] of folder.entries()) if(h.kind==='file'&&ex.some(x=>n.toLowerCase().endsWith(x)))
     games.push({src:'dir',console:c.id,title:n.replace(/\.[^.]+$/,''),fileName:n,handle:h})}catch(e){} } else folderState='need'; }
  games.sort((a,b)=>a.title.localeCompare(b.title));
@@ -254,13 +259,15 @@ async function loadGames(){
 
 // ---- interface ----
 const rows=()=>[['Sons do menu',S.snd?'Ligado':'Desligado'],['Volume dos sons',S.vol*10+'%'],['Filtro de imagem',SHADERS[S.shader][0]],
- ['Tela cheia ao jogar',S.full?'Sim':'Não'],['Exportar saves e capas','Salvar arquivo'],['Importar backup','Escolher arquivo']];
+ ['Tela cheia ao jogar',S.full?'Sim':'Não'],
+ ...CONSOLES.map(c=>['Pasta de saves: '+c.name,HAS_DIR?(SDIR[c.id]||'Não definida'):'Indisponível']),
+ ['Exportar saves e capas','Salvar arquivo'],['Importar backup','Escolher arquivo']];
 function render(){
  $('home').dataset.m=mode;
  $('consoles').innerHTML=TABS.map((c,i)=>`<div class="con ${i===ci?'sel':''}" data-i="${i}"><em class="bd">${c.id==='cfg'?'⚙':c.id.toUpperCase()}</em>${c.name}</div>`).join('');
  $('title').textContent=TABS[ci].name;
  const G=$('games');
- if(ci===CFG){G.className='list';G.innerHTML=rows().map((r,i)=>`<div class="row ${mode==='games'&&i===gi?'sel':''}" data-i="${i}"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')}
+ if(ci===CFG){G.className='list';G.innerHTML=rows().map((r,i)=>`<div class="row ${mode==='games'&&i===gi?'sel':''}" data-i="${i}"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');const sr=G.querySelector('.sel');if(sr)sr.scrollIntoView({block:'nearest'})}
  else{G.className='';
   const t=games.map((g,i)=>`<div class="tile ${g.cover?'cv':''} ${g.src==='app'?'app':''} ${mode==='games'&&i===gi?'sel':''}" data-i="${i}" style="${g.cover?`background-image:url(${g.cover})`:''}"><span class="lbl">${esc(g.title)}</span><span class="acts">${g.src==='app'?'':'<button data-a="cover">Capa</button>'}${g.src==='db'?'<button data-a="del">Apagar</button>':''}</span></div>`);
   const n=games.length;
@@ -273,7 +280,7 @@ function render(){
 const clock=()=>$('clock').textContent=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 setInterval(clock,10000);clock();
 
-async function setConsole(i){ci=(i+TABS.length)%TABS.length;gi=0;setTheme(TABS[ci].id);await loadGames();if(ci===APPS)await loadApps();render()}
+async function setConsole(i){ci=(i+TABS.length)%TABS.length;gi=0;setTheme(TABS[ci].id);await loadGames();if(ci===APPS)await loadApps();if(ci===CFG)await loadSaveDirs();render()}
 function move(dx,dy){
  if(mode==='consoles'){if(dy){setConsole(ci+dy);sfx('nav')}else if(dx>0){mode='games';gi=0;render();sfx('nav')}return}
  if(ci===CFG){ if(dy){ if(dy<0&&gi===0){mode='consoles';sfx('back')}else{gi=Math.max(0,Math.min(rows().length-1,gi+dy));sfx('nav')} render() } else if(dx)rowAct(gi,dx); return }
@@ -283,7 +290,8 @@ function move(dx,dy){
 }
 function rowAct(i,d){
  if(i===0)S.snd=!S.snd;else if(i===1)S.vol=(S.vol+d+11)%11;else if(i===2)S.shader=(S.shader+d+SHADERS.length)%SHADERS.length;else if(i===3)S.full=!S.full;
- else if(i===4){sfx('ok');exportBackup();return}else if(i===5){sfx('ok');$('imp').click();return}
+ else if(i>=4&&i<4+CONSOLES.length){sfx('ok');if(!HAS_DIR)return toast('Este navegador não permite escolher pastas');pickSaveDir(CONSOLES[i-4]);return}
+ else if(i===4+CONSOLES.length){sfx('ok');exportBackup();return}else if(i===5+CONSOLES.length){sfx('ok');$('imp').click();return}
  saveS();sfx('ok');render();
 }
 function act(){
@@ -298,8 +306,12 @@ function act(){
 // iOS deixa arquivos de ROM (.sfc, .smc, .gba...) acinzentados quando há filtro de extensão, então lá o filtro fica desligado
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function pickFiles(){const p=$('picker');if(IOS)p.removeAttribute('accept');else p.accept=CONSOLES[ci].ext;p.click()}
-async function chooseDir(){try{const h=await showDirectoryPicker({id:CONSOLES[ci].id,mode:'read'});await kvSet('dir:'+CONSOLES[ci].id,h);await loadGames();render()}catch(e){}}
-async function dirAct(){if(folder&&folderState==='need'){if(await perm(folder,true)){await loadGames();render()}return}chooseDir()}
+async function chooseDir(){try{const id=CONSOLES[ci].id;
+ if(NF){const r=await callFiles('pickFolder');await kvSet('dir:'+id,{native:true,uri:r.uri,name:r.name})}
+ else{const h=await showDirectoryPicker({id,mode:'read'});await kvSet('dir:'+id,h)}
+ await loadGames();render()}catch(e){}}
+async function nativeFile(h){const r=await callFiles('copyToCache',{uri:h.uri,name:h.name});const b=await (await fetch(Capacitor.convertFileSrc('file://'+r.path))).blob();return new File([b],h.name)}
+async function dirAct(){if(folder&&folder.native&&folderState==='need')return chooseDir();if(folder&&folderState==='need'){if(await perm(folder,true)){await loadGames();render()}return}chooseDir()}
 function askCover(){const g=games[gi];if(mode==='games'&&ci!==CFG&&ci!==APPS&&g){coverFor=g;$('cov').click()}}
 async function remove(){
  if(mode!=='games'||ci===CFG)return;
@@ -427,22 +439,58 @@ $('imp').onchange=async e=>{
 // ---- emulador ----
 async function play(g){
  const c=CONSOLES.find(x=>x.id===g.console);let file;
- try{if(g.src==='dir'){if(!(await perm(folder,true)))return toast('Libere o acesso à pasta');file=await g.handle.getFile()}else file=g.blob}
+ await sdSetup(c,g);
+ try{if(g.src==='dir'){if(g.handle.native){toast('Preparando o jogo...');file=await nativeFile(g.handle)}else{if(!(await perm(folder,true)))return toast('Libere o acesso à pasta');file=await g.handle.getFile()}}else file=g.blob}
  catch(e){return toast('Não consegui abrir esse arquivo')}
  if(S.full&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});
  $('stage').classList.add('on');window.__stop=1;
  let base=EJS_CDN;
  try{const [a,b]=await Promise.all([fetch('data/loader.js',{method:'HEAD'}),fetch('data/cores/'+c.core+'-wasm.data',{method:'HEAD'})]);
   if(a.ok&&b.ok)base=new URL('data/',location.href).href}catch(e){}
- const opts={'save-save-interval':'30','save-state-location':'browser'}; // save state fica no aparelho (o padrão é baixar um arquivo, que não funciona no celular)try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}if(SHADERS[S.shader][1])opts.shader=SHADERS[S.shader][1];
- Object.assign(window,{EJS_player:'#game',EJS_core:c.core,EJS_gameUrl:URL.createObjectURL(file),EJS_gameName:g.title,EJS_pathtodata:base,EJS_startOnLoaded:true,EJS_color:'#4aa3ff',EJS_defaultOptions:opts});
+ const opts={'save-save-interval':'30','save-state-location':'browser'}; // save state no aparelho (o padrão é baixar um arquivo, que não funciona no celular)
+ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+ if(SHADERS[S.shader][1])opts.shader=SHADERS[S.shader][1];
+ Object.assign(window,{EJS_player:'#game',EJS_core:c.core,EJS_gameUrl:URL.createObjectURL(file),EJS_gameName:g.title,EJS_pathtodata:base,EJS_startOnLoaded:true,EJS_color:'#4aa3ff',EJS_defaultOptions:opts,EJS_onSaveState:sdOnState,EJS_onSaveSave:sdOnSave,EJS_onGameStart:sdOnStart});
  const s=document.createElement('script');s.src=base+'loader.js';document.body.appendChild(s);
 }
 // grava o save do jogo (SRAM) no aparelho; sem isso, sair rápido perdia o progresso
 const flushSave=async()=>{try{const em=window.EJS_emulator;if($('stage').classList.contains('on')&&em&&em.saveSaveFiles)await em.saveSaveFiles()}catch(e){}};
 let leaving=false;
-async function exitGame(){if(leaving)return;leaving=true;toast('Salvando...');await flushSave();setTimeout(()=>location.reload(),700)}
+async function exitGame(){if(leaving)return;leaving=true;toast('Salvando...');await flushSave();setTimeout(()=>location.reload(),1000)}
 $('quit').onclick=exitGame;
+// ---- pasta de saves por plataforma: grava .state e .srm em arquivos e carrega de volta ao abrir o jogo ----
+const SD={h:null,title:'',state:null,last:null},SDIR={};
+const sdn=x=>SD.title.replace(/[\\/:*?"<>|]/g,'_')+x;
+const sdB64=u=>{let t='';for(let i=0;i<u.length;i+=0x8000)t+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(t)};
+const sdUn64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function permRW(h,ask){try{const o={mode:'readwrite'};if((await h.queryPermission(o))==='granted')return true;if(ask)return(await h.requestPermission(o))==='granted'}catch(e){}return false}
+async function loadSaveDirs(){for(const c of CONSOLES){const h=await kvGet('sav:'+c.id);SDIR[c.id]=h?h.name:''}}
+async function pickSaveDir(c){
+ if(SDIR[c.id]&&!confirm('Trocar a pasta de saves de '+c.name+'?\nCancelar para remover o vínculo.')){
+  if(confirm('Remover a pasta de saves de '+c.name+'? Os arquivos não são apagados.')){await kvDel('sav:'+c.id);SDIR[c.id]=''}
+  return render()}
+ try{let v;if(NF){const r=await callFiles('pickFolder');v={native:true,uri:r.uri,name:r.name}}else v=await showDirectoryPicker({id:'sav-'+c.id,mode:'readwrite'});
+  await kvSet('sav:'+c.id,v);SDIR[c.id]=v.name;toast('Pasta de saves definida')}catch(e){}
+ render()}
+async function sdSetup(c,g){SD.h=null;SD.state=null;SD.last=null;SD.title=g.title;
+ const h=await kvGet('sav:'+c.id);if(!h)return;
+ if(h.native||await permRW(h,true))SD.h=h;else toast('Libere a pasta de saves para gravar nela')}
+async function sdWrite(name,u8){const h=SD.h;if(!h)return false;
+ try{if(h.native)await callFiles('writeFile',{uri:h.uri,name,data:sdB64(u8)});
+  else{const f=await h.getFileHandle(name,{create:true}),w=await f.createWritable();await w.write(u8);await w.close()}return true}
+ catch(e){toast('Não consegui gravar na pasta de saves');return false}}
+async function sdRead(name){const h=SD.h;if(!h)return null;
+ try{if(h.native){const r=await callFiles('readFile',{uri:h.uri,name});return r.found?sdUn64(r.data):null}
+  const f=await h.getFileHandle(name);return new Uint8Array(await (await f.getFile()).arrayBuffer())}catch(e){return null}}
+async function sdOnState(e){if(!SD.h||!e||!e.state)return;const u=e.state instanceof Uint8Array?e.state:new Uint8Array(e.state);SD.state=u;
+ if(await sdWrite(sdn('.state'),u))toast('Save state gravado na pasta')}
+async function sdOnSave(e){if(!SD.h||!e||!e.save)return;const k=e.save instanceof Uint8Array?e.save:new Uint8Array(e.save),l=SD.last;
+ if(l&&l.length===k.length&&l.every((v,i)=>v===k[i]))return;SD.last=k;await sdWrite(sdn('.srm'),k)}
+async function sdOnStart(){if(!SD.h)return;
+ const sr=await sdRead(sdn('.srm'));
+ if(sr){try{const gm=EJS_emulator.gameManager;gm.FS.writeFile(gm.getSaveFilePath(),sr);gm.loadSaveFiles();SD.last=sr;toast('Save carregado da pasta')}catch(e){}}
+ const st=await sdRead(sdn('.state'));if(st){SD.state=st;toast('Save state da pasta disponível: toque em ⤓')}}
+$('sdload').onclick=()=>{try{EJS_emulator.gameManager.loadState(SD.state);toast('Save state carregado da pasta')}catch(e){toast('Não consegui carregar o save state')}};
 // ---- editor de botões de toque: arrastar o direcional e os botões; posição salva por plataforma e orientação ----
 const PADK=()=>'retro.pad.'+CONSOLES[ci].id+'.'+(innerWidth>innerHeight?'l':'p');
 let padOff={},padEditing=false,padOv=null,padRootLast=null;const padBase=new WeakMap(),padApplied=new Set();
@@ -481,6 +529,7 @@ $('padedit').onclick=()=>padEdit(!padEditing);$('padreset').onclick=padReset;
 addEventListener('resize',()=>{if(!padEditing)setTimeout(padReapply,200)});
 setInterval(()=>{ // só aparece quando o jogo tem controles de toque na tela
  const r=$('stage').classList.contains('on')?padRoot():null,ok=!!r&&getComputedStyle(r).display!=='none';
+ $('sdload').style.display=$('stage').classList.contains('on')&&SD.state?'block':'none';
  $('padedit').style.display=ok?'block':'none';if(!ok){if(padEditing)padEdit(false);$('padreset').style.display='none'}
  if(r!==padRootLast){padRootLast=r;if(r)[300,1500,4000].forEach(t=>setTimeout(padReapply,t))}},800);
 
