@@ -455,13 +455,12 @@ async function play(g){
  catch(e){return toast('Não consegui abrir esse arquivo')}
  if(S.full&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});
  $('stage').classList.add('on');window.__stop=1;
- let base=EJS_CDN;
- try{const [a,b]=await Promise.all([fetch('data/loader.js',{method:'HEAD'}),fetch('data/cores/'+c.core+'-wasm.data',{method:'HEAD'})]);
-  if(a.ok&&b.ok)base=new URL('data/',location.href).href}catch(e){}
- const opts={'save-save-interval':'30','save-state-location':'browser'}; // save state no aparelho (o padrão é baixar um arquivo, que não funciona no celular)
+ // Usa o CDN oficial diretamente; sondar caminhos locais inexistentes gerava 404 no console.
+ const base=EJS_CDN;
+ const opts={'save-save-interval':'30','save-state-location':'browser'};
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  if(SHADERS[S.shader][1])opts.shader=SHADERS[S.shader][1];
- Object.assign(window,{EJS_player:'#game',EJS_core:c.core,EJS_gameUrl:URL.createObjectURL(file),EJS_gameName:g.title,EJS_pathtodata:base,EJS_startOnLoaded:true,EJS_color:'#4aa3ff',EJS_defaultOptions:opts,EJS_onSaveState:sdOnState,EJS_onSaveSave:sdOnSave,EJS_onGameStart:sdOnStart});
+ Object.assign(window,{EJS_player:'#game',EJS_core:c.core,EJS_gameUrl:URL.createObjectURL(file),EJS_gameName:g.title,EJS_pathtodata:base,EJS_language:'pt-BR',EJS_startOnLoaded:true,EJS_color:'#4aa3ff',EJS_defaultOptions:opts,EJS_onSaveState:sdOnState,EJS_onSaveSave:sdOnSave,EJS_onGameStart:sdOnStart});
  const s=document.createElement('script');s.src=base+'loader.js';document.body.appendChild(s);
 }
 // grava o save do jogo (SRAM) no aparelho; sem isso, sair rápido perdia o progresso
@@ -493,23 +492,23 @@ async function sdWrite(name,u8){const h=SD.h;if(!h)return false;
 async function sdRead(name){const h=SD.h;if(!h)return null;
  try{if(h.native){const r=await callFiles('readFile',{uri:h.uri,name});return r.found?sdUn64(r.data):null}
   const f=await h.getFileHandle(name);return new Uint8Array(await (await f.getFile()).arrayBuffer())}catch(e){return null}}
-// O EmulatorJS envia o save state como [captura de tela, dados do estado].
-// Aceita também ArrayBuffer/TypedArray e o formato objeto de versões diferentes.
+// Salva o estado binário diretamente pelo GameManager; o callback oficial
+// recebe também a imagem da captura, que não deve ser confundida com o estado.
+async function sdOnState(){
+ if(!SD.h)return;
+ try{
+  const gm=window.EJS_emulator&&EJS_emulator.gameManager;if(!gm)return;
+  const raw=await gm.getState();
+  const u=sdBytes(raw);if(!u||!u.length)return;
+  SD.state=u.slice();
+  if(await sdWrite(sdn('.state'),SD.state))toast('Save state gravado na pasta');
+ }catch(e){toast('Não consegui gravar o save state')}
+}
 function sdBytes(v){
  if(v instanceof Uint8Array)return v;
  if(v instanceof ArrayBuffer)return new Uint8Array(v);
  if(ArrayBuffer.isView(v))return new Uint8Array(v.buffer,v.byteOffset,v.byteLength);
- if(Array.isArray(v)){
-  for(let i=v.length-1;i>=0;i--){const b=sdBytes(v[i]);if(b&&b.length)return b}
- }
- return null
-}
-async function sdOnState(e){
- if(!SD.h||e==null)return;
- const payload=Array.isArray(e)?e[1]:(e.state??e);
- const u=sdBytes(payload);if(!u||!u.length)return;
- SD.state=u.slice();
- if(await sdWrite(sdn('.state'),SD.state))toast('Save state gravado na pasta')
+ return null;
 }
 async function sdOnSave(e){
  if(!SD.h||!e)return;
@@ -520,9 +519,14 @@ async function sdOnSave(e){
 }
 async function sdOnStart(){if(!SD.h)return;
  const sr=await sdRead(sdn('.srm'));
- if(sr){try{const gm=EJS_emulator.gameManager;gm.FS.writeFile(gm.getSaveFilePath(),sr);gm.loadSaveFiles();SD.last=sr;toast('Save carregado da pasta')}catch(e){}}
- const st=await sdRead(sdn('.state'));if(st){SD.state=st;toast('Save state da pasta disponível: toque em ⤓')}}
-$('sdload').onclick=()=>{try{EJS_emulator.gameManager.loadState(SD.state);toast('Save state carregado da pasta')}catch(e){toast('Não consegui carregar o save state')}};
+ if(sr&&sr.length){try{const gm=EJS_emulator.gameManager;gm.FS.writeFile(gm.getSaveFilePath(),sr);gm.loadSaveFiles();SD.last=sr;toast('Save carregado da pasta')}catch(e){}}
+ const st=await sdRead(sdn('.state'));if(st&&st.length){SD.state=st;toast('Save state da pasta disponível: toque em ⤓')}}
+$('sdload').onclick=async()=>{
+ const state=sdBytes(SD.state);
+ if(!state||!state.length){toast('Nenhum save state válido encontrado');return}
+ try{await EJS_emulator.gameManager.loadState(state);toast('Save state carregado da pasta')}
+ catch(e){console.error('Falha ao carregar save state:',e);toast('Não consegui carregar o save state')}
+};
 // ---- editor de botões de toque: arrastar o direcional e os botões; posição salva por plataforma e orientação ----
 const PADK=()=>'retro.pad.'+CONSOLES[ci].id+'.'+(innerWidth>innerHeight?'l':'p');
 let padOff={},padEditing=false,padOv=null,padRootLast=null;const padBase=new WeakMap(),padApplied=new Set();
