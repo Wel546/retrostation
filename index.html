@@ -460,7 +460,7 @@ async function play(g){
  const opts={'save-save-interval':'30','save-state-location':'browser'};
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  if(SHADERS[S.shader][1])opts.shader=SHADERS[S.shader][1];
- Object.assign(window,{EJS_player:'#game',EJS_core:c.core,EJS_gameUrl:URL.createObjectURL(file),EJS_gameName:g.title,EJS_pathtodata:base,EJS_language:'pt-BR',EJS_startOnLoaded:true,EJS_color:'#4aa3ff',EJS_defaultOptions:opts,EJS_onSaveState:sdOnState,EJS_onSaveSave:sdOnSave,EJS_onGameStart:sdOnStart});
+ Object.assign(window,{EJS_player:'#game',EJS_core:c.core,EJS_gameUrl:URL.createObjectURL(file),EJS_gameName:g.title,EJS_pathtodata:base,EJS_language:'pt-BR',EJS_startOnLoaded:true,EJS_color:'#4aa3ff',EJS_defaultOptions:opts,EJS_onSaveState:sdOnState,EJS_onLoadState:sdOnLoadState,EJS_onSaveSave:sdOnSave,EJS_onGameStart:sdOnStart});
  const s=document.createElement('script');s.src=base+'loader.js';document.body.appendChild(s);
 }
 // grava o save do jogo (SRAM) no aparelho; sem isso, sair rápido perdia o progresso
@@ -469,8 +469,9 @@ let leaving=false;
 async function exitGame(){if(leaving)return;leaving=true;toast('Salvando...');await flushSave();setTimeout(()=>location.reload(),1000)}
 $('quit').onclick=exitGame;
 // ---- pasta de saves por plataforma: grava .state e .srm em arquivos e carrega de volta ao abrir o jogo ----
-const SD={h:null,title:'',state:null,last:null},SDIR={};
+const SD={h:null,title:'',console:'',state:null,last:null},SDIR={};
 const sdn=x=>SD.title.replace(/[\\/:*?"<>|]/g,'_')+x;
+const sdKey=x=>'save:'+SD.console+':'+SD.title+':'+x;
 const sdB64=u=>{let t='';for(let i=0;i<u.length;i+=0x8000)t+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(t)};
 const sdUn64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 async function permRW(h,ask){try{const o={mode:'readwrite'};if((await h.queryPermission(o))==='granted')return true;if(ask)return(await h.requestPermission(o))==='granted'}catch(e){}return false}
@@ -482,9 +483,9 @@ async function pickSaveDir(c){
  try{let v;if(NF){const r=await callFiles('pickFolder');v={native:true,uri:r.uri,name:r.name}}else v=await showDirectoryPicker({id:'sav-'+c.id,mode:'readwrite'});
   await kvSet('sav:'+c.id,v);SDIR[c.id]=v.name;toast('Pasta de saves definida')}catch(e){}
  render()}
-async function sdSetup(c,g){SD.h=null;SD.state=null;SD.last=null;SD.title=g.title;
+async function sdSetup(c,g){SD.h=null;SD.state=null;SD.last=null;SD.title=g.title;SD.console=c.id;
  const h=await kvGet('sav:'+c.id);if(!h)return;
- if(h.native||await permRW(h,true))SD.h=h;else toast('Libere a pasta de saves para gravar nela')}
+ if(h.native||await permRW(h,true))SD.h=h;else toast('Pasta externa indisponível; usando armazenamento do navegador')}
 async function sdWrite(name,u8){const h=SD.h;if(!h)return false;
  try{if(h.native)await callFiles('writeFile',{uri:h.uri,name,data:sdB64(u8)});
   else{const f=await h.getFileHandle(name,{create:true}),w=await f.createWritable();await w.write(u8);await w.close()}return true}
@@ -492,17 +493,20 @@ async function sdWrite(name,u8){const h=SD.h;if(!h)return false;
 async function sdRead(name){const h=SD.h;if(!h)return null;
  try{if(h.native){const r=await callFiles('readFile',{uri:h.uri,name});return r.found?sdUn64(r.data):null}
   const f=await h.getFileHandle(name);return new Uint8Array(await (await f.getFile()).arrayBuffer())}catch(e){return null}}
-// Salva o estado binário diretamente pelo GameManager; o callback oficial
-// recebe também a imagem da captura, que não deve ser confundida com o estado.
-async function sdOnState(){
- if(!SD.h)return;
+// EmulatorJS envia [screenshot, state] ao callback de Save State.
+// O IndexedDB é o armazenamento padrão; a pasta escolhida é uma cópia opcional.
+function sdStateFromEvent(e){
+ if(Array.isArray(e))return sdBytes(e[1]);
+ if(e&&typeof e==='object')return sdBytes(e.state??e.saveState??e.data);
+ return sdBytes(e);
+}
+async function sdOnState(e){
  try{
-  const gm=window.EJS_emulator&&EJS_emulator.gameManager;if(!gm)return;
-  const raw=await gm.getState();
-  const u=sdBytes(raw);if(!u||!u.length)return;
-  SD.state=u.slice();
-  if(await sdWrite(sdn('.state'),SD.state))toast('Save state gravado na pasta');
- }catch(e){toast('Não consegui gravar o save state')}
+  const u=sdStateFromEvent(e);if(!u||!u.length){toast('O emulador não forneceu dados para salvar');return}
+  SD.state=u.slice();await kvSet(sdKey('state'),SD.state);
+  if(SD.h)await sdWrite(sdn('.state'),SD.state);
+  toast('Save state salvo no navegador');
+ }catch(err){console.error('Falha ao salvar estado:',err);toast('Não consegui salvar o jogo')}
 }
 function sdBytes(v){
  if(v instanceof Uint8Array)return v;
@@ -510,23 +514,35 @@ function sdBytes(v){
  if(ArrayBuffer.isView(v))return new Uint8Array(v.buffer,v.byteOffset,v.byteLength);
  return null;
 }
-async function sdOnSave(e){
- if(!SD.h||!e)return;
- const k=sdBytes(e.save??e);if(!k||!k.length)return;
- const copy=k.slice(),l=SD.last;
- if(l&&l.length===copy.length&&l.every((v,i)=>v===copy[i]))return;
- SD.last=copy;await sdWrite(sdn('.srm'),copy)
+async function sdOnLoadState(){
+ try{
+  let state=SD.h?await sdRead(sdn('.state')):null;
+  if(!state||!state.length)state=sdBytes(await kvGet(sdKey('state')));
+  if(!state||!state.length){toast('Nenhum save state encontrado para este jogo');return}
+  SD.state=state.slice();await EJS_emulator.gameManager.loadState(state);
+  toast('Save state carregado');
+ }catch(err){console.error('Falha ao carregar estado:',err);toast('Não consegui carregar o save state')}
 }
-async function sdOnStart(){if(!SD.h)return;
- const sr=await sdRead(sdn('.srm'));
- if(sr&&sr.length){try{const gm=EJS_emulator.gameManager;gm.FS.writeFile(gm.getSaveFilePath(),sr);gm.loadSaveFiles();SD.last=sr;toast('Save carregado da pasta')}catch(e){}}
- const st=await sdRead(sdn('.state'));if(st&&st.length){SD.state=st;toast('Save state da pasta disponível: toque em ⤓')}}
-$('sdload').onclick=async()=>{
- const state=sdBytes(SD.state);
- if(!state||!state.length){toast('Nenhum save state válido encontrado');return}
- try{await EJS_emulator.gameManager.loadState(state);toast('Save state carregado da pasta')}
- catch(e){console.error('Falha ao carregar save state:',e);toast('Não consegui carregar o save state')}
-};
+async function sdOnSave(e){
+ try{
+  const k=sdBytes(e&&e.save!==undefined?e.save:e);if(!k||!k.length)return;
+  const copy=k.slice(),l=SD.last;
+  if(l&&l.length===copy.length&&l.every((v,i)=>v===copy[i]))return;
+  SD.last=copy;await kvSet(sdKey('srm'),copy);
+  if(SD.h)await sdWrite(sdn('.srm'),copy);
+ }catch(err){console.error('Falha ao salvar SRAM:',err)}
+}
+async function sdOnStart(){
+ try{
+  let sr=SD.h?await sdRead(sdn('.srm')):null;
+  if(!sr||!sr.length)sr=sdBytes(await kvGet(sdKey('srm')));
+  if(sr&&sr.length){const gm=EJS_emulator.gameManager;gm.FS.writeFile(gm.getSaveFilePath(),sr);gm.loadSaveFiles();SD.last=sr.slice()}
+  let st=SD.h?await sdRead(sdn('.state')):null;
+  if(!st||!st.length)st=sdBytes(await kvGet(sdKey('state')));
+  if(st&&st.length){SD.state=st.slice();toast('Save state encontrado para este jogo')}
+ }catch(err){console.error('Falha ao restaurar saves:',err)}
+}
+$('sdload').onclick=sdOnLoadState;
 // ---- editor de botões de toque: arrastar o direcional e os botões; posição salva por plataforma e orientação ----
 const PADK=()=>'retro.pad.'+CONSOLES[ci].id+'.'+(innerWidth>innerHeight?'l':'p');
 let padOff={},padEditing=false,padOv=null,padRootLast=null;const padBase=new WeakMap(),padApplied=new Set();
