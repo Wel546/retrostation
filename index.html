@@ -460,7 +460,7 @@ async function play(g){
  const opts={'save-save-interval':'30','save-state-location':'browser'};
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  if(SHADERS[S.shader][1])opts.shader=SHADERS[S.shader][1];
- Object.assign(window,{EJS_player:'#game',EJS_core:c.core,EJS_gameUrl:URL.createObjectURL(file),EJS_gameName:g.title,EJS_pathtodata:base,EJS_language:'pt-BR',EJS_startOnLoaded:true,EJS_color:'#4aa3ff',EJS_defaultOptions:opts,EJS_onSaveState:sdOnState,EJS_onLoadState:sdOnLoadState,EJS_onSaveSave:sdOnSave,EJS_onGameStart:sdOnStart});
+ Object.assign(window,{EJS_player:'#game',EJS_core:c.core,EJS_gameUrl:URL.createObjectURL(file),EJS_gameName:g.title,EJS_pathtodata:base,EJS_language:'pt-BR',EJS_startOnLoaded:true,EJS_color:'#4aa3ff',EJS_defaultOptions:opts,EJS_Buttons:{saveState:{visible:true,displayName:'Armazenar Save State',callback:sdSaveToolbar},loadState:{visible:true,displayName:'Carregar Save State',callback:sdOnLoadState}},EJS_onSaveState:sdOnState,EJS_onLoadState:sdOnLoadState,EJS_onSaveSave:sdOnSave,EJS_onGameStart:sdOnStart});
  const s=document.createElement('script');s.src=base+'loader.js';document.body.appendChild(s);
 }
 // grava o save do jogo (SRAM) no aparelho; sem isso, sair rápido perdia o progresso
@@ -499,6 +499,18 @@ function sdStateFromEvent(e){
  if(Array.isArray(e))return sdBytes(e[1]);
  if(e&&typeof e==='object')return sdBytes(e.state??e.saveState??e.data);
  return sdBytes(e);
+}
+async function sdSaveToolbar(){
+ try{
+  const gm=window.EJS_emulator&&EJS_emulator.gameManager;
+  if(!gm||typeof gm.getState!=='function')throw new Error('GameManager.getState indisponível');
+  const state=sdBytes(await gm.getState());
+  if(!state||!state.length)throw new Error('O emulador retornou um estado vazio');
+  SD.state=state.slice();
+  await kvSet(sdKey('state'),SD.state);
+  if(SD.h)await sdWrite(sdn('.state'),SD.state);
+  toast('Save State armazenado com sucesso');
+ }catch(err){console.error('Falha no botão Armazenar Save State:',err);toast('Não foi possível armazenar o Save State')}
 }
 async function sdOnState(e){
  try{
