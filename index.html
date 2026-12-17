@@ -493,10 +493,31 @@ async function sdWrite(name,u8){const h=SD.h;if(!h)return false;
 async function sdRead(name){const h=SD.h;if(!h)return null;
  try{if(h.native){const r=await callFiles('readFile',{uri:h.uri,name});return r.found?sdUn64(r.data):null}
   const f=await h.getFileHandle(name);return new Uint8Array(await (await f.getFile()).arrayBuffer())}catch(e){return null}}
-async function sdOnState(e){if(!SD.h||!e||!e.state)return;const u=e.state instanceof Uint8Array?e.state:new Uint8Array(e.state);SD.state=u;
- if(await sdWrite(sdn('.state'),u))toast('Save state gravado na pasta')}
-async function sdOnSave(e){if(!SD.h||!e||!e.save)return;const k=e.save instanceof Uint8Array?e.save:new Uint8Array(e.save),l=SD.last;
- if(l&&l.length===k.length&&l.every((v,i)=>v===k[i]))return;SD.last=k;await sdWrite(sdn('.srm'),k)}
+// O EmulatorJS envia o save state como [captura de tela, dados do estado].
+// Aceita também ArrayBuffer/TypedArray e o formato objeto de versões diferentes.
+function sdBytes(v){
+ if(v instanceof Uint8Array)return v;
+ if(v instanceof ArrayBuffer)return new Uint8Array(v);
+ if(ArrayBuffer.isView(v))return new Uint8Array(v.buffer,v.byteOffset,v.byteLength);
+ if(Array.isArray(v)){
+  for(let i=v.length-1;i>=0;i--){const b=sdBytes(v[i]);if(b&&b.length)return b}
+ }
+ return null
+}
+async function sdOnState(e){
+ if(!SD.h||e==null)return;
+ const payload=Array.isArray(e)?e[1]:(e.state??e);
+ const u=sdBytes(payload);if(!u||!u.length)return;
+ SD.state=u.slice();
+ if(await sdWrite(sdn('.state'),SD.state))toast('Save state gravado na pasta')
+}
+async function sdOnSave(e){
+ if(!SD.h||!e)return;
+ const k=sdBytes(e.save??e);if(!k||!k.length)return;
+ const copy=k.slice(),l=SD.last;
+ if(l&&l.length===copy.length&&l.every((v,i)=>v===copy[i]))return;
+ SD.last=copy;await sdWrite(sdn('.srm'),copy)
+}
 async function sdOnStart(){if(!SD.h)return;
  const sr=await sdRead(sdn('.srm'));
  if(sr){try{const gm=EJS_emulator.gameManager;gm.FS.writeFile(gm.getSaveFilePath(),sr);gm.loadSaveFiles();SD.last=sr;toast('Save carregado da pasta')}catch(e){}}
