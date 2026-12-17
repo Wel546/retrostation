@@ -460,7 +460,7 @@ async function play(g){
  const opts={'save-save-interval':'30','save-state-location':'browser'};
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  if(SHADERS[S.shader][1])opts.shader=SHADERS[S.shader][1];
- Object.assign(window,{EJS_player:'#game',EJS_core:c.core,EJS_gameUrl:URL.createObjectURL(file),EJS_gameName:g.title,EJS_pathtodata:base,EJS_language:'pt-BR',EJS_startOnLoaded:true,EJS_color:'#4aa3ff',EJS_defaultOptions:opts,EJS_Buttons:{saveState:{visible:true,displayName:'Armazenar Save State',callback:sdSaveToolbar},loadState:{visible:true,displayName:'Carregar Save State',callback:sdOnLoadState}},EJS_onSaveState:sdOnState,EJS_onLoadState:sdOnLoadState,EJS_onSaveSave:sdOnSave,EJS_onGameStart:sdOnStart,EJS_ready:sdBindSaveButtons});
+ Object.assign(window,{EJS_player:'#game',EJS_core:c.core,EJS_gameUrl:URL.createObjectURL(file),EJS_gameName:g.title,EJS_pathtodata:base,EJS_language:'pt-BR',EJS_startOnLoaded:true,EJS_color:'#4aa3ff',EJS_defaultOptions:opts,EJS_fixedSaveInterval:10000,EJS_Buttons:{saveState:{visible:true,displayName:'Armazenar Save State',callback:sdSaveToolbar},loadState:{visible:true,displayName:'Carregar Save State',callback:sdOnLoadState}},EJS_onSaveState:sdOnState,EJS_onLoadState:sdOnLoadState,EJS_onSaveSave:sdOnSave,EJS_onSaveUpdate:sdOnSave,EJS_onGameStart:sdOnStart,EJS_ready:sdBindSaveButtons});
  const s=document.createElement('script');s.src=base+'loader.js';document.body.appendChild(s);
 }
 // grava o save do jogo (SRAM) no aparelho; sem isso, sair rápido perdia o progresso
