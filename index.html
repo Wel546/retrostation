@@ -460,7 +460,7 @@ async function play(g){
  const opts={'save-save-interval':'30','save-state-location':'browser'};
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  if(SHADERS[S.shader][1])opts.shader=SHADERS[S.shader][1];
- Object.assign(window,{EJS_player:'#game',EJS_core:c.core,EJS_gameUrl:URL.createObjectURL(file),EJS_gameName:g.title,EJS_pathtodata:base,EJS_language:'pt-BR',EJS_startOnLoaded:true,EJS_color:'#4aa3ff',EJS_defaultOptions:opts,EJS_Buttons:{saveState:{visible:true,displayName:'Armazenar Save State',callback:sdSaveToolbar},loadState:{visible:true,displayName:'Carregar Save State',callback:sdOnLoadState}},EJS_onSaveState:sdOnState,EJS_onLoadState:sdOnLoadState,EJS_onSaveSave:sdOnSave,EJS_onGameStart:sdOnStart});
+ Object.assign(window,{EJS_player:'#game',EJS_core:c.core,EJS_gameUrl:URL.createObjectURL(file),EJS_gameName:g.title,EJS_pathtodata:base,EJS_language:'pt-BR',EJS_startOnLoaded:true,EJS_color:'#4aa3ff',EJS_defaultOptions:opts,EJS_Buttons:{saveState:{visible:true,displayName:'Armazenar Save State',callback:sdSaveToolbar},loadState:{visible:true,displayName:'Carregar Save State',callback:sdOnLoadState}},EJS_onSaveState:sdOnState,EJS_onLoadState:sdOnLoadState,EJS_onSaveSave:sdOnSave,EJS_onGameStart:sdOnStart,EJS_ready:sdBindSaveButtons});
  const s=document.createElement('script');s.src=base+'loader.js';document.body.appendChild(s);
 }
 // grava o save do jogo (SRAM) no aparelho; sem isso, sair rápido perdia o progresso
@@ -502,16 +502,43 @@ function sdStateFromEvent(e){
 }
 async function sdSaveToolbar(){
  try{
-  const gm=window.EJS_emulator&&EJS_emulator.gameManager;
+  const gm=window.EJS_emulator&&window.EJS_emulator.gameManager;
   if(!gm||typeof gm.getState!=='function')throw new Error('GameManager.getState indisponível');
-  const state=sdBytes(await gm.getState());
+  // Nas versões atuais do EmulatorJS getState retorna Uint8Array; await também
+  // mantém compatibilidade com versões que retornam uma Promise.
+  const raw=await gm.getState(),state=sdBytes(raw);
   if(!state||!state.length)throw new Error('O emulador retornou um estado vazio');
-  SD.state=state.slice();
-  await kvSet(sdKey('state'),SD.state);
-  if(SD.h)await sdWrite(sdn('.state'),SD.state);
+  const copy=state.slice();
+  await kvSet(sdKey('state'),copy);
+  SD.state=copy;
+  if(SD.h)await sdWrite(sdn('.state'),copy);
   toast('Save State armazenado com sucesso');
  }catch(err){console.error('Falha no botão Armazenar Save State:',err);toast('Não foi possível armazenar o Save State')}
 }
+// Fallback para builds do EmulatorJS que exibem o botão, mas não encaminham
+// corretamente o callback configurado em EJS_Buttons. Intercepta somente os
+// dois comandos de save do próprio painel do emulador.
+let sdButtonObserver=null;
+function sdBindSaveButtons(){
+ const root=$('game');if(!root||root.dataset.retroSaveDelegation)return;
+ root.dataset.retroSaveDelegation='1';
+ root.addEventListener('click',ev=>{
+  let el=ev.target;
+  while(el&&el!==root){
+   const own=[el.getAttribute&&el.getAttribute('aria-label'),el.getAttribute&&el.getAttribute('title')].filter(Boolean).join(' ');
+   const txt=(el.textContent||'').replace(/\s+/g,' ').trim();
+   const label=(own+' '+txt).trim();
+   if(label.length<100&&/Armazenar Save State/i.test(label)&&!/Carregar|Load/i.test(label)){
+    ev.preventDefault();ev.stopPropagation();ev.stopImmediatePropagation();sdSaveToolbar();return;
+   }
+   if(label.length<100&&/Carregar Save State|Load State/i.test(label)){
+    ev.preventDefault();ev.stopPropagation();ev.stopImmediatePropagation();sdOnLoadState();return;
+   }
+   el=el.parentElement;
+  }
+ },true);
+}
+
 async function sdOnState(e){
  try{
   const u=sdStateFromEvent(e);if(!u||!u.length){toast('O emulador não forneceu dados para salvar');return}
