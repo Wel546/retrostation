@@ -460,7 +460,7 @@ async function play(g){
  const opts={'save-save-interval':'30','save-state-location':'browser'};
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  if(SHADERS[S.shader][1])opts.shader=SHADERS[S.shader][1];
- Object.assign(window,{EJS_player:'#game',EJS_core:c.core,EJS_gameUrl:URL.createObjectURL(file),EJS_gameName:g.title,EJS_pathtodata:base,EJS_language:'pt-BR',EJS_startOnLoaded:true,EJS_color:'#4aa3ff',EJS_defaultOptions:opts,EJS_fixedSaveInterval:10000,EJS_Buttons:{saveState:{visible:true,displayName:'Armazenar Save State',callback:sdSaveToolbar},loadState:{visible:true,displayName:'Carregar Save State',callback:sdOnLoadState}},EJS_onSaveState:sdOnState,EJS_onLoadState:sdOnLoadState,EJS_onSaveSave:sdOnSave,EJS_onSaveUpdate:sdOnSave,EJS_onGameStart:sdOnStart,EJS_ready:sdBindSaveButtons});
+ Object.assign(window,{EJS_player:'#game',EJS_core:c.core,EJS_gameUrl:URL.createObjectURL(file),EJS_gameName:g.title,EJS_pathtodata:base,EJS_language:'pt-BR',EJS_startOnLoaded:true,EJS_color:'#4aa3ff',EJS_defaultOptions:opts,EJS_fixedSaveInterval:10000,EJS_Buttons:{saveState:{visible:true,displayName:'Armazenar Save State',callback:sdSaveToolbar},loadState:{visible:true,displayName:'Carregar Save State',callback:sdOnLoadState}},EJS_onSaveState:sdOnState,EJS_onLoadState:sdOnLoadState,EJS_onSaveUpdate:sdOnSave,EJS_ready:()=>{sdBindSaveButtons();try{const em=window.EJS_emulator;if(em&&typeof em.enableSaveUpdateEvent==='function')em.enableSaveUpdateEvent()}catch(err){console.warn('Não foi possível ativar o monitor de SRAM:',err)}}});
  const s=document.createElement('script');s.src=base+'loader.js';document.body.appendChild(s);
 }
 // grava o save do jogo (SRAM) no aparelho; sem isso, sair rápido perdia o progresso
@@ -571,16 +571,7 @@ async function sdOnSave(e){
   if(SD.h)await sdWrite(sdn('.srm'),copy);
  }catch(err){console.error('Falha ao salvar SRAM:',err)}
 }
-async function sdOnStart(){
- try{
-  let sr=SD.h?await sdRead(sdn('.srm')):null;
-  if(!sr||!sr.length)sr=sdBytes(await kvGet(sdKey('srm')));
-  if(sr&&sr.length){const gm=EJS_emulator.gameManager;gm.FS.writeFile(gm.getSaveFilePath(),sr);gm.loadSaveFiles();SD.last=sr.slice()}
-  let st=SD.h?await sdRead(sdn('.state')):null;
-  if(!st||!st.length)st=sdBytes(await kvGet(sdKey('state')));
-  if(st&&st.length){SD.state=st.slice();toast('Save state encontrado para este jogo')}
- }catch(err){console.error('Falha ao restaurar saves:',err)}
-}
+// A SRAM principal é restaurada pelo armazenamento nativo do EmulatorJS (IDBFS).
 $('sdload').onclick=sdOnLoadState;
 // ---- editor de botões de toque: arrastar o direcional e os botões; posição salva por plataforma e orientação ----
 const PADK=()=>'retro.pad.'+CONSOLES[ci].id+'.'+(innerWidth>innerHeight?'l':'p');
